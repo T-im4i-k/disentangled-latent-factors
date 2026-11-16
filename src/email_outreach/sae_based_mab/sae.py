@@ -164,3 +164,166 @@ class ShallowAutoencoder(nn.Module):
         self.eval()
         with torch.no_grad():
             return self.logit(X)
+
+
+
+class LayerStretch(nn.Module):
+    def __init__(self, num_features, alpha, eps=1e-5):
+        super().__init__()
+        self.alpha = alpha
+        self.eps = eps
+        self.gamma = nn.Parameter(0.01 * torch.ones(num_features))
+        self.beta = nn.Parameter(torch.pi * torch.ones(num_features))
+
+    def forward(self, X):
+        # print("----")
+        # print(X.shape)
+
+        min_ = X.amin(dim=1, keepdim=True)
+        max_ = X.amax(dim=1, keepdim=True)
+        X_hat = (X - min_) / (max_ - min_ + self.eps)
+        return X_hat * self.gamma * self.alpha + self.beta
+
+
+class EulerEncoding(nn.Module):
+    def forward(self, X):
+        X_cos = torch.cos(torch.pi * X)
+        X_sin = torch.sin(torch.pi * X)
+
+        return torch.stack((X_cos, X_sin), dim=2).flatten(1)
+
+
+class DeepAutoencoder(nn.Module):
+    def __init__(self, n: int, d: int, dropout_p=0.0):
+        super().__init__()
+
+        self.encoder = nn.Sequential(
+            nn.Linear(n, d, bias=False),
+        )
+
+        self.norm = LayerStretch(d, 1)
+        self.euler = EulerEncoding()
+        self.dropout = nn.Dropout(dropout_p)
+
+        self.decoder = nn.Sequential(
+            nn.Linear(2*d, n)
+        )
+        
+        self.training_metrics = {"train_loss": [], "val_loss": []}
+
+    def logit(self, X):
+        if X.ndim == 1:
+            X = X.unsqueeze(0)
+
+        X = self.encoder(X)
+        X = self.norm(X)
+        X = self.euler(X)
+        X = self.dropout(X)
+        X = self.decoder(X)
+
+        if X.shape[0] == 1:
+            X = X[0]
+
+        return X
+
+    def forward(self, X):
+        return torch.sigmoid(self.logit(X))
+
+    @staticmethod
+    def _weighted_bce(reconstruction, target, positive_weight, criterion):
+        """Returns the weighted BCE summed over elements, plus the element count."""
+        loss = criterion(reconstruction, target)
+        weights = torch.where(
+            target > 0,
+            torch.full_like(target, positive_weight),
+            torch.ones_like(target),
+        )
+        return (loss * weights).sum(), target.numel()
+
+    @torch.no_grad()
+    def _evaluate(self, loader, positive_weight, criterion):
+        self.eval()
+        total_loss, total_count = 0.0, 0
+        for batch_data, target_data in loader:
+            reconstruction = self.forward(batch_data)
+            loss_sum, count = self._weighted_bce(
+                reconstruction, target_data, positive_weight, criterion
+            )
+            total_loss += loss_sum.item()
+            total_count += count
+        return total_loss / max(total_count, 1)
+
+    def fit(
+        self,
+        train: Dataset,
+        val: Dataset,
+        epochs,
+        lr,
+        batch_size,
+        weight_decay,
+        positive_weight,
+    ):
+        train_loader = DataLoader(train, batch_size=batch_size, shuffle=True)
+        val_loader = DataLoader(val, batch_size=batch_size, shuffle=False)
+        optimizer = optim.AdamW(self.parameters(), lr=lr, weight_decay=weight_decay)
+        scheduler = optim.lr_scheduler.ExponentialLR(optimizer, gamma=0.97)
+        criterion = nn.BCELoss(reduction="none")
+
+        stop = EarlyStopper(patience=10)
+
+        self.training_metrics = {"train_loss": [], "val_loss": []}
+
+        for epoch in range(1, epochs + 1):
+            self.train()
+            epoch_loss, epoch_count = 0.0, 0
+
+            for batch_data, target_data in train_loader:
+                optimizer.zero_grad()
+
+                reconstruction = self.forward(batch_data)
+                loss_sum, count = self._weighted_bce(
+                    reconstruction, target_data, positive_weight, criterion
+                )
+
+                (loss_sum / count).backward()
+                optimizer.step()
+
+                epoch_loss += loss_sum.item()
+                epoch_count += count
+
+            scheduler.step()
+
+            train_loss = epoch_loss / max(epoch_count, 1)
+            val_loss = self._evaluate(val_loader, positive_weight, criterion)
+
+            self.training_metrics["train_loss"].append(train_loss)
+            self.training_metrics["val_loss"].append(val_loss)
+
+            logger.info(
+                "DA Epoch %d/%d - train_loss: %.6f - val_loss: %.6f - lr: %.2e",
+                epoch,
+                epochs,
+                train_loss,
+                val_loss,
+                scheduler.get_last_lr()[0],
+            )
+
+            print(
+                f"Epoch {epoch}/{epochs} - train_loss: {train_loss:.6f} - val_loss: {val_loss:.6f} - lr: {scheduler.get_last_lr()[0]:.2e}"
+            )
+
+            should_stop: bool = stop(val_loss)
+            if should_stop:
+                break
+
+        return self.training_metrics
+
+    def predict(self, X):
+        self.eval()
+        with torch.no_grad():
+            return self.forward(X)
+
+    def predict_logit(self, X):
+        self.eval()
+        with torch.no_grad():
+            return self.logit(X)

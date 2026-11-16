@@ -16,7 +16,7 @@ from email_outreach.sae_based_mab.config import (
 from email_outreach.sae_based_mab.dataset import (AutoencoderDataset,
                                                   NegativeAutoencoderDataset,
                                                   PositiveAutoencoderDataset)
-from email_outreach.sae_based_mab.sae import ShallowAutoencoder
+from email_outreach.sae_based_mab.sae import ShallowAutoencoder, DeepAutoencoder
 from email_outreach.sae_based_mab.template_weight import (
     AbstractTemplateWeight, TemplateWeightFactory)
 from email_outreach.utils.constants import ROOT_FOLDER
@@ -67,12 +67,19 @@ class ContextualBanditWithAutoencoder(AbstractContextualModel):
         }
         self._template_weight = TemplateWeightFactory.from_config(weight_config)
 
-        self._autoencoder = ShallowAutoencoder(
-            n=train.num_users,
-            d=self.config.d,
-            dropout_p=self.config.dropout,
-            legacy=self.config.legacy_sae,
-        )
+        if not self.config.deep_autoencoder:
+            self._autoencoder = ShallowAutoencoder(
+                n=train.num_users,
+                d=self.config.d,
+                dropout_p=self.config.dropout,
+                legacy=self.config.legacy_sae,
+            )
+        else:
+            self._autoencoder = DeepAutoencoder(
+                n=train.num_users,
+                d=self.config.d,
+                dropout_p=self.config.dropout,
+            )
 
         self._naive_f_partial: torch.Tensor = torch.zeros(train.num_users)
 

@@ -115,6 +115,7 @@ class ContextualBanditWithAutoencoderConfig:
     f_confidence: float = 1.0
     negative_feedback_ratio: float = 0.1
     legacy_sae: bool = True
+    deep_autoencoder: bool = False
 
     def to_dict(self):
         return {
@@ -143,6 +144,7 @@ class ContextualBanditWithAutoencoderConfig:
             "f_confidence": self.f_confidence,
             "negative_feedback_ratio": self.negative_feedback_ratio,
             "legacy_sae": self.legacy_sae,
+            "deep_autoencoder": self.deep_autoencoder
         }
 
     @classmethod
