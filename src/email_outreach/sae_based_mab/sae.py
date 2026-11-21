@@ -176,11 +176,8 @@ class LayerStretch(nn.Module):
         self.beta = nn.Parameter(torch.pi * torch.ones(num_features))
 
     def forward(self, X):
-        # print("----")
-        # print(X.shape)
-
-        min_ = X.amin(dim=1, keepdim=True)
-        max_ = X.amax(dim=1, keepdim=True)
+        min_ = X.amin(dim=-1, keepdim=True)
+        max_ = X.amax(dim=-1, keepdim=True)
         X_hat = (X - min_) / (max_ - min_ + self.eps)
         return X_hat * self.gamma * self.alpha + self.beta
 
@@ -190,7 +187,7 @@ class EulerEncoding(nn.Module):
         X_cos = torch.cos(torch.pi * X)
         X_sin = torch.sin(torch.pi * X)
 
-        return torch.stack((X_cos, X_sin), dim=2).flatten(1)
+        return torch.stack((X_cos, X_sin), dim=-1).flatten(-2)
 
 
 class DeepAutoencoder(nn.Module):
@@ -198,7 +195,9 @@ class DeepAutoencoder(nn.Module):
         super().__init__()
 
         self.encoder = nn.Sequential(
-            nn.Linear(n, d, bias=False),
+            nn.Linear(n, 2*d, bias=False),
+            nn.ReLU(),
+            nn.Linear(2*d, d, bias=False),
         )
 
         self.norm = LayerStretch(d, 1)
@@ -212,18 +211,11 @@ class DeepAutoencoder(nn.Module):
         self.training_metrics = {"train_loss": [], "val_loss": []}
 
     def logit(self, X):
-        if X.ndim == 1:
-            X = X.unsqueeze(0)
-
         X = self.encoder(X)
         X = self.norm(X)
         X = self.euler(X)
         X = self.dropout(X)
         X = self.decoder(X)
-
-        if X.shape[0] == 1:
-            X = X[0]
-
         return X
 
     def forward(self, X):
@@ -269,7 +261,7 @@ class DeepAutoencoder(nn.Module):
         scheduler = optim.lr_scheduler.ExponentialLR(optimizer, gamma=0.97)
         criterion = nn.BCELoss(reduction="none")
 
-        stop = EarlyStopper(patience=10)
+        stop = EarlyStopper(patience=20)
 
         self.training_metrics = {"train_loss": [], "val_loss": []}
 
