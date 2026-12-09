@@ -120,6 +120,7 @@ class ContextualBanditWithAutoencoder(AbstractContextualModel):
                 batch_size=self.config.batch_size,
                 weight_decay=self.config.wd,
                 positive_weight=self.config.negative_weight,
+                early_stopping_patience=self.config.early_stopping_patience,
             )
 
             # np.save(ROOT_FOLDER / "additional_data" / "proj" / "neg_sae_D.npy", self._negative_autoencoder.D.detach().numpy())
@@ -133,6 +134,7 @@ class ContextualBanditWithAutoencoder(AbstractContextualModel):
             batch_size=self.config.batch_size,
             weight_decay=self.config.wd,
             positive_weight=self.config.positive_weight,
+            early_stopping_patience=self.config.early_stopping_patience,
         )
 
         torch.save(self.autoencoder, ROOT_FOLDER / "interpretability" / "data" / "autoencoder.pt")

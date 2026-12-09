@@ -118,6 +118,8 @@ class ContextualBanditWithAutoencoderConfig:
     autoencoder_type: Literal[
         "shallow", "shallow_disentangling", "deep_disentangling"
     ] = "shallow"
+    # None uses the model's default. Use -1 to disable early stopping.
+    early_stopping_patience: int = -1
 
     def to_dict(self):
         return {
@@ -147,6 +149,7 @@ class ContextualBanditWithAutoencoderConfig:
             "negative_feedback_ratio": self.negative_feedback_ratio,
             "legacy_sae": self.legacy_sae,
             "autoencoder_type": self.autoencoder_type,
+            "early_stopping_patience": self.early_stopping_patience,
         }
 
     @classmethod

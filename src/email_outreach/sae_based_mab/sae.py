@@ -18,7 +18,9 @@ logger = logging.getLogger(__name__)
 
 
 class EarlyStopper:
-    def __init__(self, patience=5, min_delta=0.0):
+    def __init__(self, patience: int = 5, min_delta=0.0):
+        if type(patience) is not int or (patience != -1 and patience < 1):
+            raise ValueError("early_stopping_patience must be a positive integer or -1")
         self.patience = patience
         self.min_delta = min_delta
         self.best = float("inf")
@@ -26,6 +28,8 @@ class EarlyStopper:
 
     def __call__(self, metric):
         """Returns True when training should stop."""
+        if self.patience == -1:
+            return False
         if metric < self.best - self.min_delta:
             self.best = metric
             self.counter = 0
@@ -97,14 +101,20 @@ class ShallowAutoencoder(nn.Module):
         batch_size,
         weight_decay,
         positive_weight,
+        *,
+        early_stopping_patience: int,
     ):
+
+        if self.legacy:
+            early_stopping_patience = -1
+        
+        stop = EarlyStopper(patience=early_stopping_patience)
+
         train_loader = DataLoader(train, batch_size=batch_size, shuffle=True)
         val_loader = DataLoader(val, batch_size=batch_size, shuffle=False)
         optimizer = optim.AdamW(self.parameters(), lr=lr, weight_decay=weight_decay)
         scheduler = optim.lr_scheduler.ExponentialLR(optimizer, gamma=0.97)
         criterion = nn.BCELoss(reduction="none")
-
-        stop = EarlyStopper(patience=4)
 
         self.training_metrics = {"train_loss": [], "val_loss": []}
 
@@ -150,8 +160,7 @@ class ShallowAutoencoder(nn.Module):
                 f"Epoch {epoch}/{epochs} - train_loss: {train_loss:.6f} - val_loss: {val_loss:.6f} - lr: {scheduler.get_last_lr()[0]:.2e}"
             )
 
-            should_stop: bool = stop(val_loss)
-            if not self.legacy and should_stop:
+            if stop(val_loss):
                 break
 
         return self.training_metrics
@@ -257,14 +266,16 @@ class AbstractDisentanglingAutoencoder(nn.Module, ABC):
         batch_size,
         weight_decay,
         positive_weight,
+        *,
+        early_stopping_patience: int,
     ):
+        stop = EarlyStopper(patience=early_stopping_patience)
+
         train_loader = DataLoader(train, batch_size=batch_size, shuffle=True)
         val_loader = DataLoader(val, batch_size=batch_size, shuffle=False)
         optimizer = optim.AdamW(self.parameters(), lr=lr, weight_decay=weight_decay)
         scheduler = optim.lr_scheduler.ExponentialLR(optimizer, gamma=0.97)
         criterion = nn.BCELoss(reduction="none")
-
-        stop = EarlyStopper(patience=20)
 
         self.training_metrics = {"train_loss": [], "val_loss": []}
 
@@ -307,8 +318,7 @@ class AbstractDisentanglingAutoencoder(nn.Module, ABC):
                 f"Epoch {epoch}/{epochs} - train_loss: {train_loss:.6f} - val_loss: {val_loss:.6f} - lr: {scheduler.get_last_lr()[0]:.2e}"
             )
 
-            should_stop: bool = stop(val_loss)
-            if should_stop:
+            if stop(val_loss):
                 break
 
         return self.training_metrics
