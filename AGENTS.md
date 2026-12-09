@@ -41,9 +41,9 @@ src/email_outreach/
 ## Core code
 
 - `AutoencoderDataset.from_disk_data_split()` cleans mailshots, sorts their IDs, and makes chronological splits with a shared training-recipient index. The experiment runners keep recipients with at least one training open. `PositiveAutoencoderDataset` supplies open vectors as targets and can mask inputs for denoising. `select_opened_indices()` exposes feedback as simulated time advances.
-- `ShallowAutoencoder` uses learned `E` and `D` with LayerNorm and diagonal subtraction. `DeepDisentanglingAutoencoder` implements `encode()` and `decode()` using `LayerStretch` and `EulerEncoding`. It inherits fitting and inference from `AbstractDisentanglingAutoencoder`. For traversals, `latent()` returns stretched values before Euler encoding and `reconstruction()` returns logits. The implementation uses `cos(pi * x)` and `sin(pi * x)`.
+- `ShallowAutoencoder` uses learned `E` and `D` with LayerNorm and diagonal subtraction. `ShallowDisentanglingAutoencoder` uses bias-free linear layers, and `DeepDisentanglingAutoencoder` uses a two-layer encoder. Both disentangling models apply `LayerStretch` before Euler encoding and dropout after it. They inherit fitting and inference from `AbstractDisentanglingAutoencoder`. For traversals, `latent()` returns values before Euler encoding and `reconstruction()` returns logits. Euler encoding uses `cos(pi * x)` and `sin(pi * x)`.
 - `ContextualBanditWithAutoencoder.fit()` trains offline. `predict()` simulates sends and feedback, then scores the remaining recipients. The default `T=2880`, `num_splits=24`, `sent_by_T=0.15` give a 48-hour horizon and 24 active batches. `p_score` computes one-hot reconstructions in chunks and caches their summaries. `calculate_auc()` and `calculate_recall_precision_at_quantiles()` rank by `prediction - stage` within each mailshot and weight curves by eligible recipient count.
-- Use `deep_autoencoder=false, naive_f=true` for the shallow baseline path and `deep_autoencoder=true, naive_f=false` for the paper's deep scoring path. Use mean `p`, constant alpha, uniform template weights and the original score (`revised_s=false`). Double SAE with negative feedback, alternative influence statistics, score schedules and recency weights are exploratory variants. The current deep class always applies Euler encoding. Verify the code revision behind saved ablation runs such as `exp_no_euler_2`.
+- Use `autoencoder_type="shallow", naive_f=true` for the baseline and `autoencoder_type="deep_disentangling", naive_f=false` for the paper's deep scoring path. Use `autoencoder_type="shallow_disentangling"` for the shallow Euler model. Use mean `p`, constant alpha, uniform template weights and the original score (`revised_s=false`). Double SAE with negative feedback, alternative influence statistics, score schedules and recency weights are exploratory variants. Verify the code revision behind saved ablation runs such as `exp_no_euler_2`.
 
 ## Run experiments
 
@@ -52,7 +52,7 @@ Use Python 3.12+ and `python -m pip install -e .` from the repo root so the CLI 
 1. **Grid search.** Create `src/email_outreach/experiments/1/contextual_bandit/deep-demo/grid_search_config.json`. Every entry in `param_grid` is a list of candidate values for a field in `ContextualBanditWithAutoencoderConfig`. Omitted fields use dataclass defaults. This minimal deep grid is a workflow example.
 
    ```json
-   {"param_grid": {"deep_autoencoder": [true], "naive_f": [false], "d": [12, 20]}, "random_state": 42}
+   {"param_grid": {"autoencoder_type": ["deep_disentangling"], "naive_f": [false], "d": [12, 20]}, "random_state": 42}
    ```
 
 2. **Select by validation Recall-AUC, then test the winner.**

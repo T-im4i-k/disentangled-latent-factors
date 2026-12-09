@@ -1,3 +1,4 @@
+import json
 import logging
 from collections import defaultdict
 from copy import deepcopy
@@ -17,8 +18,10 @@ from email_outreach.sae_based_mab.dataset import (AutoencoderDataset,
                                                   NegativeAutoencoderDataset,
                                                   PositiveAutoencoderDataset)
 from email_outreach.sae_based_mab.sae import (
+    AbstractDisentanglingAutoencoder,
     DeepDisentanglingAutoencoder,
     ShallowAutoencoder,
+    ShallowDisentanglingAutoencoder,
 )
 from email_outreach.sae_based_mab.template_weight import (
     AbstractTemplateWeight, TemplateWeightFactory)
@@ -33,7 +36,9 @@ class ContextualBanditWithAutoencoder(AbstractContextualModel):
         super().__init__(config)
 
         self.config = config
-        self._autoencoder: ShallowAutoencoder | DeepDisentanglingAutoencoder | None = None
+        self._autoencoder: (
+            ShallowAutoencoder | AbstractDisentanglingAutoencoder | None
+        ) = None
         self._negative_autoencoder: ShallowAutoencoder | None = None
 
         self.alpha_scheduler: AbstractCoefScheduler = AlphaSchedulerFactory.from_config(
@@ -51,7 +56,7 @@ class ContextualBanditWithAutoencoder(AbstractContextualModel):
         self._naive_f_partial: torch.Tensor | None = None
 
     @property
-    def autoencoder(self) -> ShallowAutoencoder | DeepDisentanglingAutoencoder:
+    def autoencoder(self) -> ShallowAutoencoder | AbstractDisentanglingAutoencoder:
         if self._autoencoder is None:
             raise ValueError("Autoencoder not fitted yet")
         return self._autoencoder
@@ -70,28 +75,30 @@ class ContextualBanditWithAutoencoder(AbstractContextualModel):
         }
         self._template_weight = TemplateWeightFactory.from_config(weight_config)
 
-        if not self.config.deep_autoencoder:
-            self._autoencoder = ShallowAutoencoder(
-                n=train.num_users,
-                d=self.config.d,
-                dropout_p=self.config.dropout,
-                legacy=self.config.legacy_sae,
-            )
-        else:
-            import json
-
-            with open(ROOT_FOLDER / "interpretability" / "data" / "autoencoder_args.json", "w", encoding="utf-8") as f:
-                json.dump(
-                    {"n": train.num_users, "d": self.config.d, "dropout_p": self.config.dropout},
-                    f
+        n, d = train.num_users, self.config.d
+        match self.config.autoencoder_type:
+            case "shallow":
+                self._autoencoder = ShallowAutoencoder(
+                    n, d, dropout_p=self.config.dropout, legacy=self.config.legacy_sae
+                )
+            case "shallow_disentangling":
+                self._autoencoder = ShallowDisentanglingAutoencoder(
+                    n, d, dropout_p=self.config.dropout
+                )
+            case "deep_disentangling":
+                self._autoencoder = DeepDisentanglingAutoencoder(
+                    n, d, dropout_p=self.config.dropout
+                )
+            case _:
+                raise ValueError(
+                    f"Unknown autoencoder_type: {self.config.autoencoder_type!r}"
                 )
 
-
-            self._autoencoder = DeepDisentanglingAutoencoder(
-                n=train.num_users,
-                d=self.config.d,
-                dropout_p=self.config.dropout,
-            )
+        if isinstance(self._autoencoder, AbstractDisentanglingAutoencoder):
+            args = {"n": n, "d": d, "dropout_p": self.config.dropout}
+            args_path = ROOT_FOLDER / "interpretability" / "data" / "autoencoder_args.json"
+            with args_path.open("w", encoding="utf-8") as f:
+                json.dump(args, f)
 
         self._naive_f_partial: torch.Tensor = torch.zeros(train.num_users)
 

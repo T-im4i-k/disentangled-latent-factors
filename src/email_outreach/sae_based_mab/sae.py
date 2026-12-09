@@ -346,5 +346,17 @@ class DeepDisentanglingAutoencoder(AbstractDisentanglingAutoencoder):
         return self.decoder(self.dropout(self.euler(X)))
 
 
-# Full-model checkpoints saved before the rename resolve this module attribute.
-DeepAutoencoder = DeepDisentanglingAutoencoder
+class ShallowDisentanglingAutoencoder(AbstractDisentanglingAutoencoder):
+    def __init__(self, n: int, d: int, dropout_p=0.0):
+        super().__init__()
+        self.encoder = nn.Linear(n, d, bias=False)
+        self.norm = LayerStretch(d, 1)
+        self.euler = EulerEncoding()
+        self.dropout = nn.Dropout(dropout_p)
+        self.decoder = nn.Linear(2 * d, n, bias=False)
+
+    def encode(self, X):
+        return self.norm(self.encoder(X))
+
+    def decode(self, X):
+        return self.decoder(self.dropout(self.euler(X)))
