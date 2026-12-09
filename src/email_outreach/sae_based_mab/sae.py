@@ -173,8 +173,8 @@ class LayerStretch(nn.Module):
         super().__init__()
         self.alpha = alpha
         self.eps = eps
-        self.gamma = nn.Parameter(0.01 * torch.ones(num_features))
-        self.beta = nn.Parameter(torch.pi * torch.ones(num_features))
+        self.gamma = nn.Parameter(torch.full((num_features,), torch.pi))
+        self.beta = nn.Parameter(torch.zeros(num_features))
 
     def forward(self, X):
         min_ = X.amin(dim=-1, keepdim=True)
@@ -185,8 +185,8 @@ class LayerStretch(nn.Module):
 
 class EulerEncoding(nn.Module):
     def forward(self, X):
-        X_cos = torch.cos(torch.pi * X)
-        X_sin = torch.sin(torch.pi * X)
+        X_cos = torch.cos(X)
+        X_sin = torch.sin(X)
 
         return torch.stack((X_cos, X_sin), dim=-1).flatten(-2)
 
