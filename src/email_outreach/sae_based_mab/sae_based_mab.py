@@ -16,7 +16,10 @@ from email_outreach.sae_based_mab.config import (
 from email_outreach.sae_based_mab.dataset import (AutoencoderDataset,
                                                   NegativeAutoencoderDataset,
                                                   PositiveAutoencoderDataset)
-from email_outreach.sae_based_mab.sae import ShallowAutoencoder, DeepAutoencoder
+from email_outreach.sae_based_mab.sae import (
+    DeepDisentanglingAutoencoder,
+    ShallowAutoencoder,
+)
 from email_outreach.sae_based_mab.template_weight import (
     AbstractTemplateWeight, TemplateWeightFactory)
 from email_outreach.utils.constants import ROOT_FOLDER
@@ -30,7 +33,7 @@ class ContextualBanditWithAutoencoder(AbstractContextualModel):
         super().__init__(config)
 
         self.config = config
-        self._autoencoder: ShallowAutoencoder | None = None
+        self._autoencoder: ShallowAutoencoder | DeepDisentanglingAutoencoder | None = None
         self._negative_autoencoder: ShallowAutoencoder | None = None
 
         self.alpha_scheduler: AbstractCoefScheduler = AlphaSchedulerFactory.from_config(
@@ -48,7 +51,7 @@ class ContextualBanditWithAutoencoder(AbstractContextualModel):
         self._naive_f_partial: torch.Tensor | None = None
 
     @property
-    def autoencoder(self) -> ShallowAutoencoder:
+    def autoencoder(self) -> ShallowAutoencoder | DeepDisentanglingAutoencoder:
         if self._autoencoder is None:
             raise ValueError("Autoencoder not fitted yet")
         return self._autoencoder
@@ -84,7 +87,7 @@ class ContextualBanditWithAutoencoder(AbstractContextualModel):
                 )
 
 
-            self._autoencoder = DeepAutoencoder(
+            self._autoencoder = DeepDisentanglingAutoencoder(
                 n=train.num_users,
                 d=self.config.d,
                 dropout_p=self.config.dropout,

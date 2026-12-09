@@ -1,4 +1,5 @@
 import logging
+from abc import ABC, abstractmethod
 
 import torch
 import torch.nn as nn
@@ -190,49 +191,35 @@ class EulerEncoding(nn.Module):
         return torch.stack((X_cos, X_sin), dim=-1).flatten(-2)
 
 
-class DeepAutoencoder(nn.Module):
-    def __init__(self, n: int, d: int, dropout_p=0.0):
+class AbstractDisentanglingAutoencoder(nn.Module, ABC):
+    """Autoencoder training and inference for models with traversable latents."""
+
+    def __init__(self):
         super().__init__()
-
-        self.encoder = nn.Sequential(
-            nn.Linear(n, 2*d, bias=False),
-            nn.ReLU(),
-            nn.Linear(2*d, d, bias=False),
-        )
-
-        self.norm = LayerStretch(d, 1)
-        self.euler = EulerEncoding()
-        self.dropout = nn.Dropout(dropout_p)
-
-        self.decoder = nn.Sequential(
-            nn.Linear(2*d, n)
-        )
-        
         self.training_metrics = {"train_loss": [], "val_loss": []}
 
-    def latent(self, X):
-        self.eval()
-        with torch.no_grad():
-            X = self.encoder(X)
-            X = self.norm(X)
-            return X
+    @abstractmethod
+    def encode(self, X):
+        """Differentiably map an input batch to its latent factors."""
 
-    
-    def reconstruction(self, X):
+    @abstractmethod
+    def decode(self, X):
+        """Differentiably map latent factors to reconstruction logits."""
+
+    @torch.no_grad()
+    def latent(self, X):
+        """Return latent factors in evaluation mode."""
         self.eval()
-        with torch.no_grad():
-            X = self.euler(X)
-            X = self.dropout(X)
-            X = self.decoder(X)
-            return X
+        return self.encode(X)
+
+    @torch.no_grad()
+    def reconstruction(self, X):
+        """Decode latent factors to logits in evaluation mode."""
+        self.eval()
+        return self.decode(X)
 
     def logit(self, X):
-        X = self.encoder(X)
-        X = self.norm(X)
-        X = self.euler(X)
-        X = self.dropout(X)
-        X = self.decoder(X)
-        return X
+        return self.decode(self.encode(X))
 
     def forward(self, X):
         return torch.sigmoid(self.logit(X))
@@ -283,10 +270,6 @@ class DeepAutoencoder(nn.Module):
 
         for epoch in range(1, epochs + 1):
             self.train()
-
-            print(f"{self.norm.gamma=}")
-            print(f"{self.norm.beta=}")
-
             epoch_loss, epoch_count = 0.0, 0
 
             for batch_data, target_data in train_loader:
@@ -330,12 +313,38 @@ class DeepAutoencoder(nn.Module):
 
         return self.training_metrics
 
+    @torch.no_grad()
     def predict(self, X):
         self.eval()
-        with torch.no_grad():
-            return self.forward(X)
+        return self.forward(X)
 
+    @torch.no_grad()
     def predict_logit(self, X):
         self.eval()
-        with torch.no_grad():
-            return self.logit(X)
+        return self.logit(X)
+
+
+class DeepDisentanglingAutoencoder(AbstractDisentanglingAutoencoder):
+    def __init__(self, n: int, d: int, dropout_p=0.0):
+        super().__init__()
+
+        self.encoder = nn.Sequential(
+            nn.Linear(n, 2 * d, bias=False),
+            nn.ReLU(),
+            nn.Linear(2 * d, d, bias=False),
+        )
+
+        self.norm = LayerStretch(d, 1)
+        self.euler = EulerEncoding()
+        self.dropout = nn.Dropout(dropout_p)
+        self.decoder = nn.Sequential(nn.Linear(2 * d, n))
+
+    def encode(self, X):
+        return self.norm(self.encoder(X))
+
+    def decode(self, X):
+        return self.decoder(self.dropout(self.euler(X)))
+
+
+# Full-model checkpoints saved before the rename resolve this module attribute.
+DeepAutoencoder = DeepDisentanglingAutoencoder
