@@ -1,0 +1,315 @@
+%%
+%% NIE-PML semestral project paper template (ACM sigconf).
+%%
+\documentclass[sigconf]{acmart}
+
+%% \BibTeX command to typeset BibTeX logo in the docs
+\AtBeginDocument{%
+  \providecommand\BibTeX{{%
+    Bib\TeX}}}
+
+%% Remove ACM rights and reference information (not needed for the course).
+\setcopyright{none}
+\settopmatter{printacmref=false}
+\renewcommand\footnotetextcopyrightpermission[1]{}
+\acmConference[NIE-PML]{NIE-PML Semestral Project}{2026}{Prague, Czech Republic}
+
+\begin{document}
+
+\title{Disentangled Latent Factors for Interpretable Active Recipient Selection in Email Outreach}
+
+\author{Tymofii Ivanov}
+\email{ivanotym@fit.cvut.cz}
+\affiliation{%
+  \institution{Faculty of Information Technology, Czech Technical University in Prague}
+  \city{Prague}
+  \country{Czech Republic}
+}
+
+\begin{abstract}
+  Email outreach enables direct communication with customers, but contacting
+  every recipient with every campaign is costly and may be perceived as spam.
+  Recently, \v{Z}id et al.\ proposed to select the recipients of a new campaign
+  in batches using a multi-armed bandit (MAB) with Thompson Sampling (TS), whose
+  parameters are derived from a shallow autoencoder (SAE) trained on historical
+  recipient--template opens. Although the components of this framework are
+  interpretable at the level of recipients, the latent space of its autoencoder
+  lacks semantic structure, and the latent representation of a campaign template
+  therefore carries no explicit information about the characteristics of the
+  campaign. In this work, we investigate how disentangled latent factors can
+  make these template representations semantically meaningful. We apply Euler
+  encoding, a non-probabilistic disentanglement technique for autoencoders, and
+  explore the move from a shallow to a deep autoencoder that this requires. Our
+  goal is to improve the interpretability of the SAE-based MAB and, if possible, its
+  retrieval performance, while preserving its key property of no retraining
+  during active learning. The original SAE-based MAB serves as the baseline.
+\end{abstract}
+
+\keywords{Email Outreach, Cold-Start Recommendation, Multi-Armed Bandits,
+Autoencoders, Disentangled Representations, Interpretability}
+
+\maketitle
+
+\section{Introduction}
+
+Email outreach remains an important marketing channel, yet contacting all
+recipients with every campaign is costly and, when messages are irrelevant,
+damages the sender's reputation~\cite{zid2025active}. This motivates
+recommending each campaign only to the recipients most likely to open it. Every
+new campaign is a cold-start item. However, under a sending budget and a
+deadline, messages can be delivered in batches, and the opens observed after
+each batch guide the next selection. This active learning setting lies at the
+intersection of collaborative filtering (CF) and multi-armed bandits
+(MAB)~\cite{zhao2013interactive}, where Thompson Sampling (TS) is a simple and
+effective policy~\cite{russo2018tutorial}.
+
+\v{Z}id et al.~\cite{zid2025active} address this setting with a MAB in which
+each arm is a recipient and the TS parameters are derived from a shallow
+autoencoder (SAE)~\cite{steck2019embarrassingly} trained offline on historical
+opens, so no retraining is needed during the campaign. On a dataset of 131,918
+recipients and 160 templates, it reaches a recall of 0.923 when contacting 25\%
+of the recipients and outperforms a range of baselines across most sending
+fractions. We refer to this model as the \emph{SAE-based MAB} (recapped in
+Section~\ref{sec:recap}) and use it as our baseline.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.92\textwidth]{architecture.pdf}
+  \caption{Architecture of the deep autoencoder. The open vector $x$ of a
+  template is encoded into a $d$-dimensional latent code $z$, which is
+  min-max normalized over the layer to $\bar{z}$ and mapped by the Euler block
+  to $u \in \mathbb{R}^{2d}$. The decoder reconstructs the open probabilities
+  $\hat{x}$ of all recipients.}
+  \label{fig:arch}
+\end{figure*}
+
+The SAE-based MAB is interpretable at the level of recipients: the influence
+matrix $\Sigma$ states how strongly an open by one recipient signals an open by
+another, and each component of the score has a clear meaning. The templates,
+however, are represented only implicitly, through their open vectors compressed
+by the autoencoder, and the resulting latent space has no semantic structure.
+Consequently, the latent representation of a template cannot be related to
+interpretable characteristics of the campaign. Whether a semantically
+structured template representation can also improve the selected batches
+remains an open question.
+
+Disentangled representation learning aims at latent spaces in which each
+dimension captures a single, independent factor of variation in the
+data~\cite{bengio2013representation,higgins2018towards}, which makes the
+representation easier to interpret. Most approaches build on variational
+autoencoders~\cite{kingma2014auto} and regularize the latent
+space~\cite{higgins2017beta,kim2018disentangling,chen2018isolating}, which
+requires balancing the regularizer against the reconstruction loss and assuming
+a prior. The disentangling autoencoder (DAE) of Cha and
+Thiyagalingam~\cite{cha2023orthogonality} instead uses a deterministic
+autoencoder with Euler encoding, a mapping of each latent variable to its cosine
+and sine motivated by the symmetry-based definition of
+disentanglement~\cite{higgins2018towards}, and needs no regularizer. This is consistent with the result that
+disentanglement without any inductive bias or supervision is not
+identifiable~\cite{locatello2019challenging}: in the DAE, the inductive bias is
+built into the architecture through Euler encoding. In
+recommendation, disentanglement has been used to separate user intents or item
+concepts~\cite{ma2019learning,wang2020disentangled}; a recent study finds
+that it correlates with the interpretability of the learned representation, but
+this does not necessarily carry over to the interpretability of the model's
+output~\cite{dervishaj2025are}.
+
+Euler encoding applies a nonlinear transformation to the latent code, which
+motivates replacing the shallow autoencoder with a deep one, as in deep CF
+autoencoders~\cite{liang2018variational}. In a deep autoencoder, the influence
+matrix $\Sigma$ is no longer given directly by the weights and has to be
+computed by propagating single-recipient opens through the network.
+To the best of our knowledge, disentangled latent factors have not been used in
+a CF-based recipient selection framework before.
+% TODO: verify this claim with a more thorough literature search.
+
+We therefore investigate how disentangled latent factors can be incorporated
+into the SAE-based MAB while preserving its main properties: no retraining
+during active learning and interpretable components. Specifically, we
+(1)~replace the shallow autoencoder with a deep one whose latent space is
+passed through Euler encoding, and (2)~evaluate the result in two ways:
+disentanglement on a semi-synthetic dataset with known template factors using
+supervised metrics~\cite{carbonneau2022measuring}, and, on real data, the
+learned factors together with the recall of the selected recipients against the
+original model.
+
+\section{Recap of the Original Model}\label{sec:recap}
+
+\paragraph{Setup.} Let $X \in \{0,1\}^{n \times m}$ be the interaction matrix of
+$n$ historical templates and $m$ recipients, where $X_{ij} = 1$ if recipient $j$
+opened template $i$. A new template $n+1$ is sent within a deadline $T$ in $b$
+batches of $k \ll m$ recipients: the first batch at $t = 0$, the following ones
+at intervals of $T/b$, and a final batch at $T$. Let $x(t) \in \{0,1\}^m$ mark
+the recipients who have opened template $n+1$ in $[0,t)$, so that $x(0) = \mathbf{0}$,
+and let $\bar{x}(t) = x(t) / \max(1, \mathbf{1}^{\top} x(t))$. The goal is to
+reach as many of the eventual openers as possible within the sending budget.
+
+\paragraph{Shallow autoencoder.} An SAE with encoder and decoder
+$E, D \in \mathbb{R}^{m \times d}$ is trained once on $X$,
+\begin{equation}\label{eq:sae}
+  \min_{E,D}\; \ell\bigl(X,\, \sigma(X B_{E,D})\bigr), \qquad
+  B_{E,D} = E D^{\top} - \operatorname{diag}\bigl([E \odot D]\,\mathbf{1}_d\bigr),
+\end{equation}
+where $\ell$ is the element-wise binary cross-entropy, $\sigma$ the sigmoid, and
+the diagonal term sets the diagonal of $B_{E,D}$ to zero, ruling out trivial
+self-prediction. The entry $\Sigma_{ij}$ of $\Sigma = \sigma(B_{E,D})$ is the
+probability that recipient $j$ opens a template given that only recipient $i$
+opened it, i.e., the influence of $i$ on $j$.
+
+\paragraph{Arm score.} Each recipient $j$ is an arm with the score
+\begin{equation}\label{eq:score}
+  s_j(t) = \alpha\, \varphi_j\, p_j + (1-\alpha)\, f_j(t),
+\end{equation}
+\begin{equation}\label{eq:components}
+  \begin{aligned}
+    \varphi_j &= \frac{1}{n}\sum_{i=1}^{n} X_{ij}, \qquad
+    p_j = \frac{1}{m-1}\sum_{i \neq j} \Sigma_{ji}, \\
+    f_j(t) &= \bar{x}(t)^{\top} \Sigma_{:,j},
+  \end{aligned}
+\end{equation}
+where $\varphi_j$ is the historic open rate of recipient $j$, $p_j$ their general
+influence on the other recipients, $f_j(t)$ the confidence that $j$ opens given
+the opens of template $n+1$ observed so far, and $\alpha \in [0,1]$ trades off the
+two terms. All three quantities are derived from interactions alone, so the
+score is purely collaborative; the new template enters it only through the
+observed opens $\bar{x}(t)$.
+
+\paragraph{Thompson Sampling.} The score parametrizes a Beta distribution for each
+recipient,
+\begin{equation}\label{eq:ts}
+  a_j(t) = G\, s_j(t), \qquad b_j(t) = G\,\bigl(1 - s_j(t)\bigr),
+\end{equation}
+where $G > 0$ is a confidence modifier: the larger $G$, the narrower the
+distribution. In each batch, one value is drawn from every distribution and the
+$k$ not yet contacted recipients with the highest draws receive the message.
+Since $\Sigma$ is fixed after training, no retraining is needed during active
+learning.
+
+\section{Methodology}
+
+\paragraph{Architecture.} We replace the SAE with a deep autoencoder that maps
+the open vector $x \in \{0,1\}^m$ of a template to a $d$-dimensional latent code
+$z$ and back (Fig.~\ref{fig:arch}). The encoder consists of a linear layer from
+$m$ to $2d$ units followed by a ReLU, and a second linear layer from $2d$ to $d$
+units, which produces $z$. The latent code is then min-max normalized over the
+layer and passed through the Euler block, which expands the $d$ factors into
+$2d$ values. The decoder is a single linear layer from $2d$ to $m$ units followed
+by a sigmoid, which yields the reconstruction $\hat{x}$.
+This model is larger than the original SAE. We address this with
+standard regularization techniques and expect the disentangling constraint to
+help as well.
+
+\paragraph{Euler encoding.} The Euler block follows the DAE~\cite{cha2023orthogonality}
+and its use in CODAE~\cite{cha2025discovering}. The latent code $z$ of each
+template is first min-max normalized over the layer, i.e., across its $d$
+factors,
+\begin{equation}\label{eq:layernorm}
+  \bar{z}_k = \frac{z_k - \min_{l} z_l}{\max_{l} z_l - \min_{l} z_l + \varepsilon}
+  \in [0,1],
+\end{equation}
+independently of the other templates, so that no batch or moving statistics are
+needed at test time. The normalized factors are then stretched by a learnable
+affine map $y_k = \beta_k + \gamma_k \bar{z}_k$, which lets the model choose the
+arc of the circle each factor occupies. The result is mapped to
+\begin{equation}\label{eq:euler}
+  u_k = \bigl(\cos y_k,\; \sin y_k\bigr), \qquad k = 1, \dots, d.
+\end{equation}
+
+\paragraph{Training.} The autoencoder is trained with the binary cross-entropy
+$\ell(x, \hat{x})$ of Eq.~\eqref{eq:sae} alone. As in the
+DAE~\cite{cha2023orthogonality}, the disentanglement is driven by the Euler
+encoding, without any additional regularizer or supervision.
+
+\paragraph{Scoring.} The arm score of Eq.~\eqref{eq:score} and Thompson Sampling
+of Eq.~\eqref{eq:ts} are kept, and only the network-derived quantities change:
+$f_j(t)$ is the reconstruction of recipient $j$ from the observed opens,
+$f_j(t) = \hat{x}(x(t))_j$, and $p_j$ is the mean over $i \neq j$ of the
+reconstruction $\hat{x}(e_j)_i$ from the single open of recipient $j$, with $e_j$
+the $j$-th unit vector. Both are obtained with a fixed network, so no retraining
+is needed during active learning.
+
+\paragraph{Interpretation.} Since each latent factor is meant to capture one
+characteristic of a template, its meaning can be inspected by a traversal:
+decoding while varying one factor and fixing the others shows how the predicted
+opens of the recipients change. The meaning of the factors is inspected manually.
+
+\section{Experiments}
+
+\paragraph{Protocol.} We follow the offline evaluation of \v{Z}id et
+al.~\cite{zid2025active}: the dataset of 131,918 recipients and 160 templates is
+split chronologically into training, validation (preceding 5 templates) and test
+(last 10 templates) sets, the delays of opens are simulated, the same deadline,
+batch size and number of batches are used, and the provider sends to a fraction
+$\tau$ of the recipients. Hyperparameters are selected on the validation set using Recall-AUC.
+
+\paragraph{Recommendation performance.} We evaluate the framework with
+$\mathrm{Recall}@\tau$, the share of the eventual openers among the contacted
+recipients, at the low sending fractions $\tau \in \{5, 15, 25, 35\}\%$, where
+the savings are largest, and at $\tau \in \{50, 75\}\%$ for comparison with the
+original paper. As an addition to the original protocol, we report the
+Recall-AUC, the area under the $\mathrm{Recall}@\tau$ curve over all
+$\tau \in [0, 100]\%$, which summarizes the whole curve in one number. The
+original SAE-based MAB is the baseline, re-evaluated under the same protocol so
+that the Recall-AUC is available for it, and we ablate Euler encoding in the
+deep autoencoder.
+
+\paragraph{Disentanglement.} The disentanglement is measured on a synthetic
+dataset with known template factors using supervised disentanglement
+metrics~\cite{carbonneau2022measuring}, and compared with the same deep
+autoencoder without Euler encoding. On the original dataset, no ground-truth
+factors exist, so we analyze the learned factors manually using latent factor
+traversals.
+% TODO: design of the synthetic generator.
+
+\paragraph{Results.} We first verify that our re-evaluation of the SAE-based MAB
+reproduces the original results: its recall of 0.9236, 0.9745 and 0.9879 at
+$\tau = 25, 50, 75\%$ (Table~\ref{tab:results}) agrees with the 0.923, 0.975 and
+0.989 reported by \v{Z}id et al.~\cite{zid2025active} to within about 0.001.
+Against this reproduced baseline, the deep disentangling autoencoder achieves a
+higher Recall-AUC, $0.9068 \pm 0.0103$ compared to $0.8914 \pm 0.0118$, an
+improvement of 1.5 percentage points. Since the standard error of the mean over
+100 simulations is about 0.001, this difference is well above the sampling
+noise of the mean.
+
+The gain is largest at the smallest sending fractions. At $\tau = 5\%$ the recall
+increases from 0.359 to 0.455, with roughly half the variance across simulations
+(standard deviation 0.042 compared to 0.078), and at $\tau = 8\%$ the recall of
+the deep model is 0.126 higher than that of the baseline. The advantage
+shrinks as $\tau$ grows ($+0.029$ at 15\%, $+0.013$ at 25\%, $+0.004$ at 35\%),
+and at $\tau = 50\%$ and $75\%$ the two models are on par, which is expected
+since the recall of both is close to saturation there. For $\tau \geq 15\%$ the
+differences are of the order of one standard deviation across simulations or
+smaller, so the gains at these fractions are modest. Finally, the deep
+autoencoder differs from the baseline both in depth and in the Euler encoding,
+so attributing the improvement to the disentangling constraint requires the
+ablation described above.
+% TODO: add the ablation (deep autoencoder without Euler encoding) and the disentanglement results.
+
+\begin{table}[t]
+  \caption{Recall-AUC and $\mathrm{Recall}@\tau$ (mean $\pm$ standard deviation
+  over 100 simulations) of the reproduced SAE-based MAB and the deep
+  disentangling autoencoder (Deep DAE). $\Delta$ is the absolute difference.}
+  \label{tab:results}
+  \small
+  \begin{tabular}{@{}lccc@{}}
+    \toprule
+    Metric & Baseline & Deep DAE & $\Delta$ \\
+    \midrule
+    Recall-AUC & $0.8914 \pm 0.0118$ & $0.9068 \pm 0.0103$ & $+0.0154$ \\
+    \midrule
+    Recall@5\%  & $0.3588 \pm 0.0782$ & $0.4547 \pm 0.0422$ & $+0.0959$ \\
+    Recall@15\% & $0.8185 \pm 0.0242$ & $0.8473 \pm 0.0278$ & $+0.0288$ \\
+    Recall@25\% & $0.9236 \pm 0.0125$ & $0.9363 \pm 0.0160$ & $+0.0127$ \\
+    Recall@35\% & $0.9593 \pm 0.0116$ & $0.9637 \pm 0.0102$ & $+0.0044$ \\
+    Recall@50\% & $0.9745 \pm 0.0080$ & $0.9744 \pm 0.0077$ & $-0.0001$ \\
+    Recall@75\% & $0.9879 \pm 0.0043$ & $0.9881 \pm 0.0040$ & $+0.0002$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Conclusion}
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{ivanotym}
+
+\end{document}
