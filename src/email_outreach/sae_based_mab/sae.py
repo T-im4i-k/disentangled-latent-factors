@@ -210,6 +210,22 @@ class DeepAutoencoder(nn.Module):
         
         self.training_metrics = {"train_loss": [], "val_loss": []}
 
+    def latent(self, X):
+        self.eval()
+        with torch.no_grad():
+            X = self.encoder(X)
+            X = self.norm(X)
+            return X
+
+    
+    def reconstruction(self, X):
+        self.eval()
+        with torch.no_grad():
+            X = self.euler(X)
+            X = self.dropout(X)
+            X = self.decoder(X)
+            return X
+
     def logit(self, X):
         X = self.encoder(X)
         X = self.norm(X)
@@ -267,6 +283,10 @@ class DeepAutoencoder(nn.Module):
 
         for epoch in range(1, epochs + 1):
             self.train()
+
+            print(f"{self.norm.gamma=}")
+            print(f"{self.norm.beta=}")
+
             epoch_loss, epoch_count = 0.0, 0
 
             for batch_data, target_data in train_loader:

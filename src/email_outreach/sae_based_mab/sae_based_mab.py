@@ -75,6 +75,16 @@ class ContextualBanditWithAutoencoder(AbstractContextualModel):
                 legacy=self.config.legacy_sae,
             )
         else:
+            import json
+            from email_outreach.utils.constants import ROOT_FOLDER
+
+            with open(ROOT_FOLDER / "interpretability" / "data" / "autoencoder_args.json", "w", encoding="utf-8") as f:
+                json.dump(
+                    {"n": train.num_users, "d": self.config.d, "dropout_p": self.config.dropout},
+                    f
+                )
+
+
             self._autoencoder = DeepAutoencoder(
                 n=train.num_users,
                 d=self.config.d,
@@ -115,6 +125,8 @@ class ContextualBanditWithAutoencoder(AbstractContextualModel):
             weight_decay=self.config.wd,
             positive_weight=self.config.positive_weight,
         )
+
+        torch.save(self.autoencoder, ROOT_FOLDER / "interpretability" / "data" / "autoencoder.pt")
 
         # np.save(ROOT_FOLDER / "additional_data" / "proj" /"sae_D.npy", self.autoencoder.D.detach().numpy())
         # np.save(ROOT_FOLDER / "additional_data" / "proj" /"sae_E.npy", self.autoencoder.E.detach().numpy())
