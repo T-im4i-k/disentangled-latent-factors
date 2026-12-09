@@ -76,7 +76,6 @@ class ContextualBanditWithAutoencoder(AbstractContextualModel):
             )
         else:
             import json
-            from email_outreach.utils.constants import ROOT_FOLDER
 
             with open(ROOT_FOLDER / "interpretability" / "data" / "autoencoder_args.json", "w", encoding="utf-8") as f:
                 json.dump(
