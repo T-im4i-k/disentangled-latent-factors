@@ -159,12 +159,12 @@ class AutoencoderDataset(Dataset):
         import json
         from email_outreach.utils.constants import ROOT_FOLDER
 
-        with open(ROOT_FOLDER / "interpretability" / "data" / "dataset_args.json", "w", encoding="utf-8") as f:
-            json.dump(
-                {"sender_id": sender_id, "split_sizes": split_sizes, "remove_users_below_n_opens": remove_users_below_n_opens, "seed": seed},
-                f
+        # with open(ROOT_FOLDER / "interpretability" / "data" / "dataset_args.json", "w", encoding="utf-8") as f:
+        #     json.dump(
+        #         {"sender_id": sender_id, "split_sizes": split_sizes, "remove_users_below_n_opens": remove_users_below_n_opens, "seed": seed},
+        #         f
                 
-            )
+        #     )
         
         if any(size < 0 for size in split_sizes):
             raise ValueError(

@@ -94,11 +94,11 @@ class ContextualBanditWithAutoencoder(AbstractContextualModel):
                     f"Unknown autoencoder_type: {self.config.autoencoder_type!r}"
                 )
 
-        if isinstance(self._autoencoder, AbstractDisentanglingAutoencoder):
-            args = {"n": n, "d": d, "dropout_p": self.config.dropout}
-            args_path = ROOT_FOLDER / "interpretability" / "data" / "autoencoder_args.json"
-            with args_path.open("w", encoding="utf-8") as f:
-                json.dump(args, f)
+        # if isinstance(self._autoencoder, AbstractDisentanglingAutoencoder):
+        #     args = {"n": n, "d": d, "dropout_p": self.config.dropout}
+        #     args_path = ROOT_FOLDER / "interpretability" / "data" / "autoencoder_args.json"
+        #     with args_path.open("w", encoding="utf-8") as f:
+        #         json.dump(args, f)
 
         self._naive_f_partial: torch.Tensor = torch.zeros(train.num_users)
 
@@ -137,7 +137,7 @@ class ContextualBanditWithAutoencoder(AbstractContextualModel):
             early_stopping_patience=self.config.early_stopping_patience,
         )
 
-        torch.save(self.autoencoder, ROOT_FOLDER / "interpretability" / "data" / "autoencoder.pt")
+        # torch.save(self.autoencoder, ROOT_FOLDER / "interpretability" / "data" / "autoencoder.pt")
 
         # np.save(ROOT_FOLDER / "additional_data" / "proj" /"sae_D.npy", self.autoencoder.D.detach().numpy())
         # np.save(ROOT_FOLDER / "additional_data" / "proj" /"sae_E.npy", self.autoencoder.E.detach().numpy())

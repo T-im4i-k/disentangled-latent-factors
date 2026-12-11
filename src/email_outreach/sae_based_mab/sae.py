@@ -182,7 +182,7 @@ class LayerStretch(nn.Module):
         super().__init__()
         self.alpha = alpha
         self.eps = eps
-        self.gamma = nn.Parameter(torch.full((num_features,), torch.pi))
+        self.gamma = nn.Parameter(torch.full((num_features,), torch.pi * 0.01))
         self.beta = nn.Parameter(torch.zeros(num_features))
 
     def forward(self, X):
@@ -339,9 +339,9 @@ class DeepDisentanglingAutoencoder(AbstractDisentanglingAutoencoder):
         super().__init__()
 
         self.encoder = nn.Sequential(
-            nn.Linear(n, 2 * d, bias=False),
+            nn.Linear(n, 2 * d, bias=True),
             nn.ReLU(),
-            nn.Linear(2 * d, d, bias=False),
+            nn.Linear(2 * d, d, bias=True),
         )
 
         self.norm = LayerStretch(d, 1)
@@ -359,11 +359,11 @@ class DeepDisentanglingAutoencoder(AbstractDisentanglingAutoencoder):
 class ShallowDisentanglingAutoencoder(AbstractDisentanglingAutoencoder):
     def __init__(self, n: int, d: int, dropout_p=0.0):
         super().__init__()
-        self.encoder = nn.Linear(n, d, bias=False)
+        self.encoder = nn.Linear(n, d, bias=True)
         self.norm = LayerStretch(d, 1)
         self.euler = EulerEncoding()
         self.dropout = nn.Dropout(dropout_p)
-        self.decoder = nn.Linear(2 * d, n, bias=False)
+        self.decoder = nn.Linear(2 * d, n, bias=True)
 
     def encode(self, X):
         return self.norm(self.encoder(X))
