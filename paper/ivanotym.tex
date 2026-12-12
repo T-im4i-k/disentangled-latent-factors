@@ -9,6 +9,7 @@
 
 \setcopyright{none}
 \settopmatter{printacmref=false}
+\setcounter{dbltopnumber}{1}
 \renewcommand\footnotetextcopyrightpermission[1]{}
 \acmConference[NIE-PML]{NIE-PML Semestral Project}{2026}{Prague, Czech Republic}
 
@@ -25,20 +26,19 @@
 }
 
 \begin{abstract}
-  In email outreach, opens from early batches can guide recipient selection for
-  a new campaign. We extend a Thompson Sampling bandit with a shallow
-  disentangling autoencoder that encodes observed opens as a set of angles.
-  Each coordinate occupies a learned arc, and the linear decoder expresses each
-  recipient's logit as a sum of sinusoids. This structure lets us trace changes
-  in recipient scores back to individual coordinates while keeping the model
-  fixed throughout the campaign. In an offline evaluation on XCampaign,
-  Recall-AUC rises from 0.8914 to 0.9082 across 100 simulations per method.
-  When contacting 5\% of eligible recipients, mean recall rises from 35.9\%
-  to 44.8\%. A traversal of the learned representation reveals an angular
-  coordinate that shifts two groups of historically engaged recipients in
-  opposite directions. We follow the same coordinate through two successive
-  feedback states of a simulated campaign to show how it contributes to
-  changes in the model's scores for the next batch.
+  Sending email campaigns in batches lets a sender use early opens to choose
+  whom to contact next. \v{Z}id et al.~\cite{zid2025active} model this problem
+  with a shallow autoencoder and a Thompson Sampling bandit that adapts to
+  feedback without retraining. We extend their framework with a shallow
+  denoising autoencoder that uses Euler encoding to give each campaign factor
+  a learned angular range. A linear decoder links changes in these factors
+  to changes in recipient scores. We compare recommendation performance on
+  XCampaign across sending budgets, then investigate what the model has
+  learned about campaigns and their audiences. We examine the angular ranges
+  used by historical campaigns, vary individual factors in latent traversals,
+  and trace their contributions as new opens arrive. We also examine how
+  the factors are related and use projections of decoder weights to study
+  similarities between recipients.
 \end{abstract}
 
 \keywords{Email Outreach, Cold-Start Recommendation, Multi-Armed Bandits,
@@ -48,24 +48,34 @@ Euler Encoding, Autoencoders, Interpretability}
 
 \section{Introduction}
 
-A new email campaign starts with a recipient list and a limited sending budget.
-The sender can contact a small batch, observe who opens the message, and use
-those opens to choose whom to contact next. This makes recipient selection both
-a cold-start recommendation problem and a sequential decision
-problem~\cite{zhao2013interactive,zid2025active}. \v{Z}id et
-al.~\cite{zid2025active} address it with a multi-armed bandit whose Thompson
-Sampling parameters come from a shallow autoencoder trained on historical
-opens. The autoencoder stays fixed during the campaign, so the bandit can
-respond to new feedback without retraining.
+Email outreach remains an important marketing channel, yet contacting all
+recipients with every campaign is costly, and irrelevant messages can damage
+the sender's reputation~\cite{zid2025active}. Selecting the recipients most
+likely to open a message is a cold-start problem because a new campaign has
+no interactions of its own. Sending in batches lets early opens guide later
+selections within the budget and deadline.
 
-The baseline makes feedback interpretable through pairwise signals. An open
-by one recipient can raise the score of another. We ask what can be learned
-about the campaign from the opens taken together, and which groups of
-recipients respond to changes in that representation. We use a single affine
-encoder and apply Layer MinMax followed by Euler encoding. The resulting
-campaign representation assigns each coordinate a learned arc. The linear
-decoder exposes each coordinate's contribution to every recipient's logit,
-and the bandit can update its scores by encoding the opens observed so far.
+Interactive collaborative filtering treats recommendation and feedback
+collection as parts of the same process. Zhao et al.~\cite{zhao2013interactive}
+combine probabilistic matrix factorization with bandit policies to recommend
+items to users while learning their preferences. In email outreach the
+direction is reversed. The campaign is the new item, and the decision is
+which users should receive it. \v{Z}id et al.~\cite{zid2025active} address
+this problem with a Thompson Sampling bandit whose scores come from a
+shallow autoencoder trained on historical opens. Their method weighs how
+likely a recipient is to open and how informative that open would be for
+later selections. The model updates those scores without retraining, and
+their study introduces XCampaign, a dataset of nearly 15 million
+recipient--message interactions for evaluating this setting.
+
+The original autoencoder belongs to a line of collaborative filtering
+models that use simple linear reconstructions to learn relationships
+between entities that appear together in interaction
+histories~\cite{steck2019embarrassingly}. In the email bandit, those
+relationships explain how an open by one recipient informs the score of
+another. They also suggest a complementary question. When several
+recipients respond to a new campaign, what does their joint response
+reveal about the campaign and the audiences likely to open it?
 
 \begin{figure*}[t]
   \centering
@@ -81,136 +91,124 @@ and the bandit can update its scores by encoding the opens observed so far.
   \label{fig:arch}
 \end{figure*}
 
-Disentangled representation learning motivates architectures that expose
-individual sources of variation~\cite{bengio2013representation,higgins2018towards}.
-Cha and Thiyagalingam~\cite{cha2023orthogonality} use a deterministic Euler
-embedding to give each coordinate an orthogonal two-dimensional subspace.
-Disentangled representations have also been used to model user intents and
-item concepts in recommendation~\cite{ma2019learning,wang2020disentangled}.
-For active recipient selection, we use the geometry of the Euler embedding to
-inspect how the representation affects the output scores themselves.
+Disentangled representation learning aims to make individual sources of
+variation easier to inspect~\cite{bengio2013representation,higgins2018towards}.
+One influential approach uses a variational autoencoder and regularizes
+the latent distribution to encourage factors to vary
+separately~\cite{higgins2017beta,kim2018disentangling,chen2018isolating}.
+In recommendation, Ma et al.~\cite{ma2019learning} distinguish broad user
+intents from preferences within each intent, and Wang et
+al.~\cite{wang2020disentangled} model different intents in the
+user--item graph. Dervishaj et al.~\cite{dervishaj2025are} find a link
+between disentanglement and representation interpretability in recommender
+systems, with a less consistent link to recommendation effectiveness.
 
-We evaluate the proposed bandit on two questions. First, how many eventual
-openers does it reach at different sending budgets? Second, what can the fitted
-arcs and their decoder responses tell us about the audiences scored by the
-model? We answer the second question with single-coordinate traversals and a
-trace of how the scores change when a simulated campaign receives more opens.
+We take an architectural approach based on the deterministic autoencoder
+of Cha and Thiyagalingam~\cite{cha2023orthogonality}. Euler encoding assigns
+each coordinate its own cosine--sine pair. Combined with a linear decoder,
+this gives each factor an explicit contribution to a recipient's logit.
+The separation is a property of the decoder. Whether the learned factors
+vary independently or describe distinct campaign properties remains an
+empirical question~\cite{locatello2019challenging}.
 
-\section{Active Recipient Selection}\label{sec:baseline}
+We extend the bandit of \v{Z}id et al. with a shallow Euler autoencoder
+and compare recipient retrieval across sending budgets. We vary one
+factor to see whose scores move and follow the same factor through a
+simulated campaign. We also examine how factors are related and test
+whether nearby recipients in the decoder weight space tend to open
+the same campaign.
 
-Let $X\in\{0,1\}^{n\times m}$ record opens from $n$ historical templates and
-$m$ recipients. A new template is sent in batches up to a deadline $T$.
-At decision time $t$, $x(t)\in\{0,1\}^{m}$ marks the recipients who have
-opened so far. The objective is to reach as many of the eventual openers as
-possible within the sending budget.
+\section{The SAE-Based Bandit}\label{sec:baseline}
 
-\paragraph{Baseline feedback.}
-The original SAE-based bandit~\cite{zid2025active} learns a recipient
-influence matrix from historical opens. With encoder and decoder parameters
-$E,D\in\mathbb{R}^{m\times d}$, it models the matrix as
+The framework of \v{Z}id et al.~\cite{zid2025active} uses historical
+opens to learn which recipients provide information about one another.
+Let $X\in\{0,1\}^{n\times m}$ record opens from $n$ historical templates
+and $m$ recipients. A row is the open vector for one template. For a new
+campaign, $x(t)\in\{0,1\}^m$ records the opens received by time $t$.
+
+\subsection{The original shallow autoencoder}
+
+The shallow autoencoder (SAE) maps each template to a $d$-dimensional
+code and reconstructs its open vector. In the published model, the
+encoder and decoder are represented by $E,D\in\mathbb{R}^{m\times d}$.
+The reconstruction is $\sigma(XB)$, where $\sigma$ is the sigmoid and
+the effective weight matrix is
 \begin{equation}
-  B = ED^\top - \operatorname{diag}\bigl((E\odot D)\mathbf{1}_d\bigr),
-  \qquad \Sigma = \sigma(B),
+  B = ED^\top - \operatorname{diag}\bigl((E\odot D)\mathbf{1}_d\bigr).
   \label{eq:baseline}
 \end{equation}
-where $\sigma$ is the sigmoid and the diagonal correction removes the
-self-prediction term from $B$. The entry $\Sigma_{ij}$ is the predicted open
-score for $j$ given a single open by $i$. The published method uses mean
-outgoing influence $p_j=\frac{1}{m-1}\sum_{i\ne j}\Sigma_{ji}$ and averages
-the incoming signals from the campaign's observed opens to obtain $f_j(t)$.
-An empty set of opens gives $f_j(t)=0$. Historical activity in the
-published method is $\varphi_j=n^{-1}\sum_i X_{ij}$.
+The model is fitted by minimizing binary cross-entropy against $X$.
+The subtraction sets the diagonal of $B$ to zero. This removes the
+direct contribution of a recipient's own open to that recipient's
+reconstruction and encourages the model to learn from co-opens, a
+principle also used in shallow collaborative filtering
+autoencoders~\cite{steck2019embarrassingly}.
 
-\paragraph{Bandit score.}
-Each recipient $j$ is an arm with score
+For a template with only recipient $i$'s open observed, the SAE assigns
+recipient $j$ the score $\Sigma_{ij}=\sigma(B_{ij})$. These
+single-open reconstructions form the influence matrix $\Sigma$. Each
+row describes how informative one recipient's open is about the other
+recipients. The bandit can use this matrix throughout a campaign
+without updating the autoencoder.
+
+\subsection{From recipient influence to batch selection}
+
+The bandit assigns recipient $j$ the score
 \begin{equation}
-  s_j(t) = \alpha\,\varphi_j p_j + (1-\alpha)\, f_j(t),
+  s_j(t) = \alpha\,\varphi_j p_j + (1-\alpha)\,f_j(t),
   \label{eq:score}
 \end{equation}
-where $\varphi_j$ measures historical opening activity, $p_j$ captures
-outgoing influence, and $f_j(t)$ is the current-campaign feedback score.
-At each batch, the bandit draws
-\begin{equation}
-  q_j(t) \sim \operatorname{Beta}\bigl(Gs_j(t),G(1-s_j(t))\bigr)
-  \label{eq:ts}
-\end{equation}
-and contacts the eligible, previously uncontacted recipients with the
-largest draws. The concentration parameter $G$ controls sampling
-variability~\cite{russo2018tutorial,zid2025active}.
+where $\varphi_j$ is the proportion of historical templates opened by
+$j$, and $p_j$ is the average of $\Sigma_{ji}$ across other recipients
+$i$. The product gives more weight to recipients who both tend to open
+and provide information about others. The feedback term $f_j(t)$ is
+the average of $\Sigma_{ij}$ over recipients $i$ who have opened the
+new campaign so far. It is zero before the first open.
+
+For each batch, Thompson Sampling draws from a Beta distribution with
+parameters $Gs_j(t)$ and $G(1-s_j(t))$ for each eligible recipient.
+The recipients with the highest draws receive the email, and the
+opens observed before the next batch update the feedback
+term~\cite{russo2018tutorial,zid2025active}.
 
 \section{Shallow Euler Autoencoder}\label{sec:method}
 
-\subsection{From open vectors to learned arcs}
+The original bandit summarizes a new campaign by averaging signals
+from individual opens. We want to use those opens jointly and still
+be able to explain what changes in the recipient scores as feedback
+arrives. We retain a one-layer encoder and give each latent factor a
+learned angular range. A linear decoder can then express how each
+recipient responds to movement along each arc. This keeps the campaign
+representation small and lets us follow individual contributions as
+its coordinates change.
 
-The encoder maps a template's open vector $x$ to $z=W_{\mathrm{enc}}x+b_{\mathrm{enc}}$
-in $\mathbb{R}^{d}$ (Figure~\ref{fig:arch}). Layer MinMax then normalizes
-the coordinates of that template together,
+\subsection{From opens to learned arcs}
+
+A single affine layer maps the open vector $x$ to a latent code
+$z\in\mathbb{R}^d$ (Figure~\ref{fig:arch}). Layer MinMax expresses each
+coordinate relative to the others in the same template,
 \begin{equation}
   \bar z_k =
-  \frac{z_k-\min_{l} z_l}{\max_{l} z_l-\min_{l} z_l+\varepsilon},
-  \qquad k=1,\ldots,d,
+  \frac{z_k-\min_{l} z_l}{\max_{l} z_l-\min_{l} z_l+\varepsilon}.
   \label{eq:minmax}
 \end{equation}
-with $\varepsilon=10^{-5}$. For a nonconstant code, the smallest coordinate
-is zero and the largest approaches one when the range is large relative
-to $\varepsilon$. Thus $\bar z_k$ locates a factor relative to the other
-raw factors of the same campaign. The encoder can process any single
-template without estimating statistics across templates.
-
-A learned angular offset $\beta_k$ and signed stretch $\gamma_k$ map that
-relative position to the unit circle~\cite{cha2023orthogonality,cha2025discovering}.
-The angle in radians and the resulting Euler features are
+The smallest coordinate maps to zero and the largest approaches one.
+Each factor's relative activation places it along its own learned arc
+on the unit circle~\cite{cha2023orthogonality,cha2025discovering}.
+For a given campaign, the factor's angle and its Euler encoding are
 \begin{equation}
   \theta_k = \beta_k+\gamma_k\bar z_k,
   \qquad
   u_k = (\cos\theta_k,\sin\theta_k).
   \label{eq:euler}
 \end{equation}
-Increasing $\bar z_k$ moves the factor from the start of its sweep
-$\beta_k$ toward its endpoint $\beta_k+\gamma_k$. The sign of $\gamma_k$
-gives the direction and its magnitude gives the nominal angular span.
-Each pair occupies its own two-dimensional coordinate plane in the
-concatenated feature vector $u\in\mathbb{R}^{2d}$. A factor may use only
-part of its sweep across real campaigns, and its location on that sweep
-does not by itself determine the direction or size of a recipient's
-response.
+Increasing $\bar z_k$ moves factor $k$ from $\beta_k$ toward
+$\beta_k+\gamma_k$. The sign of $\gamma_k$ determines the direction of
+travel, and its magnitude determines the angular span available to the
+factor. How much of that span the factor uses depends on where campaigns
+fall along the arc. Normalization is performed within each open vector,
+so a campaign can be encoded as soon as feedback is available.
 
-\subsection{Recipient scores as sums of sinusoids}
-
-A single affine decoder maps the Euler features to recipient logits.
-Writing $a_{jk}$ and $c_{jk}$ for recipient $j$'s cosine and sine weights
-for factor $k$, we have
-\begin{equation}
-\begin{aligned}
-  \ell_j(x)
-  &= b_j+\sum_{k=1}^d
-  \bigl[a_{jk}\cos\theta_k+c_{jk}\sin\theta_k\bigr]\\
-  &= b_j+\sum_{k=1}^d A_{jk}\cos(\theta_k-\delta_{jk}),
-  \qquad \hat{x}_j(x)=\sigma(\ell_j(x)),
-\end{aligned}
-\label{eq:decoder}
-\end{equation}
-where $A_{jk}=\sqrt{a_{jk}^2+c_{jk}^2}$ and
-$\delta_{jk}=\operatorname{atan2}(c_{jk},a_{jk})$. The same learned arc
-can cover a rising segment for one recipient and a falling segment for
-another. Depending on the decoder phase it can also cross a turning point.
-The angular span describes how far the factor moves, while amplitude and
-phase determine how that movement changes each recipient's logit.
-
-Denote the $k$th summand by $g_{jk}(\theta_k)$. A traversal replaces one
-angle after normalization and holds the other angles fixed. Its logit
-change is $g_{jk}(\theta'_k)-g_{jk}(\theta_k)$ for any anchor with the
-same endpoints. The corresponding change after the sigmoid also depends
-on the anchor's total logit. For two observed feedback states $x$ and $x'$,
-the change in the full logit decomposes exactly as
-\begin{equation}
-  \ell_j(x')-\ell_j(x)
-  = \sum_{k=1}^d
-  \bigl[g_{jk}(\theta'_k)-g_{jk}(\theta_k)\bigr].
-  \label{eq:decomposition}
-\end{equation}
-
-% Place the full-width recall figure on the performance page.
 \begin{figure*}[t]
   \centering
   \includegraphics[width=0.98\textwidth]{shallow_recall.pdf}
@@ -225,54 +223,77 @@ the change in the full logit decomposes exactly as
   \label{fig:recall}
 \end{figure*}
 
-\subsection{Offline training and online feedback}
+\subsection{Recipient scores as sums of sinusoids}
 
-We train the autoencoder to reconstruct full historical open vectors
-from inputs with a random subset of opens masked. The objective is
-binary cross-entropy with additional weight on positive targets. Dropout
-is applied to Euler features during training. The angular parameterization
-supplies the architectural bias without a separate disentanglement loss.
+The decoder reads each arc through a pair of recipient-specific
+weights $a_{jk}$ and $c_{jk}$. At the same latent width $d$, the
+Euler decoder has $2d$ input features per recipient, compared with
+$d$ in the original SAE. The additional weights let each recipient
+respond to the same angle with a different amplitude and phase.
+The weighted sum of cosine and sine is a sinusoid, so the logit for
+recipient $j$ is
+\begin{equation}
+\begin{aligned}
+  \ell_j(x)
+  &= b_j+\sum_{k=1}^d
+  \bigl[a_{jk}\cos\theta_k+c_{jk}\sin\theta_k\bigr]\\
+  &= b_j+\sum_{k=1}^d A_{jk}\cos(\theta_k-\delta_{jk}).
+\end{aligned}
+\label{eq:decoder}
+\end{equation}
+The amplitude $A_{jk}=\sqrt{a_{jk}^2+c_{jk}^2}$ sets the strength of the
+sinusoid. The phase $\delta_{jk}=\operatorname{atan2}(c_{jk},a_{jk})$
+determines which part of the sinusoid the learned arc covers. The same
+move along an arc may therefore raise one recipient's logit and lower
+another's. A traversal varies one angle while holding the others fixed,
+so any change in the logit comes from that factor. The corresponding
+change in the open score also depends on the recipient's starting logit,
+because the sigmoid is nonlinear. When new opens move several angles
+at once, their logit contributions still add up exactly. Writing
+$g_{jk}$ for the $k$th sinusoid in Eq.~\eqref{eq:decoder}, we obtain
+\begin{equation}
+  \ell_j(x')-\ell_j(x)
+  = \sum_{k=1}^d
+  \bigl[g_{jk}(\theta'_k)-g_{jk}(\theta_k)\bigr].
+  \label{eq:decomposition}
+\end{equation}
 
-The proposed bandit uses Eq.~\eqref{eq:score} and the same sampling rule as
-the baseline. It computes $\varphi_j$ as historical opens per recorded send.
-It precomputes $p_j=\frac{1}{m}\sum_{i\ne j}\hat{x}_i(e_j)$ by
-reconstructing one-hot inputs $e_j$, zeroing self-influence, and taking the
-mean over all $m$ entries. At each decision it encodes the whole observed
-open vector and uses $f_j(t)=\hat{x}_j(x(t))$, including the reconstruction
-of the all-zero vector at the first decision. Each new open can therefore
-change multiple angles and the next batch's feedback scores while the
-network weights remain fixed.
+\subsection{Denoising training}
+
+The wider decoder has more capacity to fit historical open patterns,
+and the bandit must generalize from partial observations of a new
+campaign. To mitigate overfitting and prepare the model for incomplete
+feedback, we train it as a denoising autoencoder~\cite{vincent2008denoising}.
+We randomly hide some observed opens in each input and ask the model to
+reconstruct the original open vector. The masking encourages the model
+to infer hidden opens from the ones still visible. We give positive
+targets greater weight in the binary cross-entropy loss because opens
+are sparse.
+
+\subsection{Using the representation to select recipients}
+
+We retain the sampling rule and score of \v{Z}id et
+al. in Eq.~\eqref{eq:score}. Historical activity $\varphi_j$ is
+estimated as opens per recorded send. To estimate $p_j$, we reconstruct
+a vector containing only recipient $j$'s open, set the self-score to
+zero, and average the resulting vector. This preserves the interpretation
+of $p_j$ as outgoing influence.
+
+For the feedback term, we encode the full vector of opens observed so
+far and use $f_j(t)=\sigma(\ell_j(x(t)))$. The representation can
+therefore depend on which recipients opened together. New opens update
+that representation while the autoencoder stays fixed.
 
 \section{Recipient Selection on XCampaign}\label{sec:performance}
 
-\subsection{Evaluation protocol}
+We follow the offline evaluation design of \v{Z}id et
+al.~\cite{zid2025active} on XCampaign, using chronological splits and
+simulated opening delays to evaluate batched sending. We select
+hyperparameters by Recall-AUC on five validation templates and simulate
+each method ten times for each of the ten test templates, training on
+the campaigns that precede the template under evaluation.
 
-XCampaign contains 131,918 recipients and 160 templates as reported by
-\v{Z}id et al.~\cite{zid2025active}. Our preprocessing removes small
-mailshots and duplicate interactions, leaving 159 templates.
-We reserve the last ten templates for testing and the preceding five for
-hyperparameter selection by validation Recall-AUC. For each test template,
-we refit using only earlier templates and keep recipients with at least
-one training open. Eligible recipients are those with a recorded send for
-the target template. Each method is evaluated ten times per test template,
-for 100 simulations per method.
-
-Each simulation uses 24 active batches spaced two hours apart over a
-48-hour horizon. A batch contains $\lfloor 0.15m/24\rfloor$ recipients,
-where $m$ is the fold's training recipient count. For observed opens, the
-simulation samples delays from an exponential distribution with the
-recorded opening delay in minutes as its scale. We evaluate prefixes of
-the resulting ranking. Active batches are ordered by send time and
-recipients within a batch by their Thompson draws. At the deadline the
-remaining recipients are ranked using the final feedback state.
-
-The shallow Euler model uses 16 factors, AdamW with initial learning rate
-0.025 and weight decay 0.01, and batch size 16. We train for 30 epochs with
-early stopping disabled, independently mask each training open with
-probability 0.5, set dropout to 0.1, and give open targets weight 100.
-The bandit uses $\alpha=0.1$ and $G=10{,}000$.
-
-% Place the full-width traversal figure at the start of the analysis page.
+% Place the traversal figure alongside the start of the analysis.
 \begin{figure*}[t]
   \centering
   \includegraphics[width=0.98\textwidth]{shallow_latent_traversal.pdf}
@@ -292,14 +313,12 @@ The bandit uses $\alpha=0.1$ and $G=10{,}000$.
   \label{fig:traversal}
 \end{figure*}
 
-\subsection{Recall under a sending budget}
+Like \v{Z}id et al., we measure the share of eventual openers reached
+at a given sending fraction. We report recall at 25\%, 50\%, and 75\%
+for comparison with their results, alongside recall at smaller sending
+fractions and the area under the full recall curve (Recall-AUC).
 
-Recall at sending fraction $\tau$ is the share of the eventual openers
-among the top $\tau$ fraction of eligible recipients. We report
-Recall-AUC over the full sending-fraction curve, together with recall
-at $\tau\in\{5,15,25,35,50,75\}\%$.
-
-\begin{table}[t]
+\begin{table}[b]
   \caption{Mean and standard deviation of recall metrics across 100
   simulations per method.}
   \Description{Shallow Euler increases Recall-AUC and recall at sending
@@ -321,109 +340,181 @@ at $\tau\in\{5,15,25,35,50,75\}\%$.
   \end{tabular}
 \end{table}
 
-The reproduced baseline reaches 0.9236, 0.9745, and 0.9879 recall at
-25\%, 50\%, and 75\% sent, respectively, within about 0.001 of the
-published results~\cite{zid2025active}. The shallow Euler bandit
-increases Recall-AUC by 1.67 percentage points. The effect is largest
-early in the curve (Figure~\ref{fig:recall}). At a 5\% sending fraction,
-mean recall rises from 35.9\% to 44.8\%, a gain of 8.94 percentage points.
-The gain is 3.46 points at 15\% and 1.58 points at 25\%. Both models
-are close to saturation at 50\% and 75\% (Table~\ref{tab:recall}).
+Our reproduction closely matches the published recall at 25\%, 50\%,
+and 75\% sent (Table~\ref{tab:recall})~\cite{zid2025active}. The Euler
+model's advantage is concentrated early in the campaign
+(Figure~\ref{fig:recall}). When the sender can reach only 5\% of eligible
+recipients, mean recall rises from 35.9\% to 44.8\%. The gain narrows as
+the sending budget grows, and the two methods reach similar recall at
+50\% and 75\% sent. Across all sending fractions, Recall-AUC rises from
+0.8914 to 0.9082.
 
-\section{What the Campaign Factors Capture}\label{sec:interpretation}
+\section{Interpreting Campaign Factors}\label{sec:interpretation}
 
-We inspect the checkpoint for the first rolling test campaign. Its training
-split contains 149 templates and 130,802 recipients. Factor indices in
-this section start at zero. We measure the empirical angular span of a
-factor using the 5th and 95th percentiles of its normalized coordinate
-across training templates. We traverse that interval on 33 equally spaced
-points, changing the selected coordinate after normalization and keeping
-the other angles fixed at a real campaign's encoding. This is a decoder
-intervention. Layer MinMax couples coordinates through the template's
-extrema, and the edited angle combination may lie outside the encoder's
-support.
+Performance tells us how many openers the bandit reaches. To understand
+how the model uses feedback, we examine the 16 factors of the autoencoder
+trained for the first test campaign. We study which portions of the
+learned arcs appear in historical campaigns, how moving along an arc
+changes recipient scores, and how much the factors share. We then turn
+from campaigns to recipients by examining the decoder weights.
 
-\paragraph{Learned arcs.}
-The realized spans range from about $13^\circ$ for factor~9 to
-$144^\circ$ for factor~4 over their central training intervals
-(Figure~\ref{fig:traversal}a). Factor~15 has
-$\beta_{15}\simeq -0.82$ and $\gamma_{15}\simeq 2.46$ radians. As its
-normalized coordinate moves from zero to one, its angle increases from
-about $-47^\circ$ to $94^\circ$. Training templates occupy nearly the
-full $141^\circ$ sweep. Factor~9 has a nominal span of $21^\circ$ and a
-realized span of $13^\circ$. Its median peak-to-peak logit swing across
-recipients is 0.03, compared with 1.18 for factor~15.
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.98\textwidth]{shallow_factor_overlap.pdf}
+  \caption{Two views of relationships among the learned factors.
+  (a) Spearman rank correlation of normalized coordinates across training
+  templates. (b) The fraction of recipients shared by two factors'
+  top 1\% groups, ranked by logit swing over the observed arcs.
+  Diagonals are omitted.}
+  \Description{The strongest rank correlation occurs between factors zero
+  and three. The most similar recipient groups occur for factors ten and
+  thirteen. Most pairs share few of their strongest-moving recipients.}
+  \label{fig:factor-overlap}
+\end{figure*}
 
-\paragraph{A traversal with opposite recipient responses.}
-Factor~15 has the largest 95th-percentile logit swing among the 16
-coordinates. Among the 1,308 recipients in its top 1\% by peak-to-peak
-swing, 30 have a higher logit at the high endpoint and 1,278 have a higher
-logit at the low endpoint (Figure~\ref{fig:traversal}b). The cohorts'
-median historical open rates, measured per recorded send, are 79.1\%
-and 31.2\%, respectively. The other recipients have a median of 3.5\%.
-The same factor can therefore push scores in opposite directions within
-an audience that has a history of engagement. Figure~\ref{fig:traversal}c
-shows how the logit responses translate to open scores for a training
-campaign with a normalized coordinate near the high end of its arc.
+\subsection{Learned angular spans}
 
-\paragraph{From a traversal to a batch decision.}
+The stretch $|\gamma_k|$ determines the angular range available to
+factor $k$. A large stretch gives the decoder room to trace a substantial
+part of a sinusoid, but campaigns may occupy only a narrow part of that
+range. Figure~\ref{fig:traversal}a compares the nominal span with the
+span between the 5th and 95th percentiles of the normalized coordinate
+on the training templates. The difference shows how much of the available
+angular range is used in practice.
+
+Factor~15 uses nearly all of its $141^\circ$ arc, running from
+$-47^\circ$ to $94^\circ$ as its normalized activation increases.
+Factor~9 uses about $13^\circ$ of its available $21^\circ$.
+Over their respective observed ranges, the median peak-to-peak change
+in a recipient's logit is 1.18 for factor~15 and 0.03 for factor~9.
+The angular ranges help put these effects in context. Their sizes also
+depend on the decoder weights, since the same angular movement can
+land on a steep or a nearly flat part of a recipient's sinusoid.
+
+\subsection{Latent traversals and campaign feedback}
+
+To see which recipients respond to an individual factor, we vary its
+angle over the range observed in training and fix the other angles at
+a real campaign's encoding. We illustrate this with factor~15, which
+has the largest 95th-percentile logit swing across recipients. As we
+move the factor along the arc, even the recipients with the strongest
+responses move in different directions (Figure~\ref{fig:traversal}b).
+Within the top 1\% by logit swing, 30 recipients score higher at the
+high end of the sweep and 1,278 score higher at the low end.
+
+Both groups were historically engaged. Their median open rates per
+recorded send were 79.1\% and 31.2\%, respectively, compared with
+3.5\% for the other recipients. Factor~15 therefore distinguishes two
+groups within the historically responsive audience. The decoder's
+additivity makes the change in logit between two angles independent of
+the fixed coordinates. The change in reconstructed open score can
+still vary across campaigns, because the sigmoid depends on the
+starting logit. Figure~\ref{fig:traversal}c shows this response for a
+training campaign whose original encoding lies near the high end of
+the arc.
+
 % Checkpoint and send stages correspond to shallow_disentangling_grid/exp_1_0.
 % The saved dataset split seed is 2827926759.
-For test campaign 149, we reconstruct the simulated opens after the
-first two active batches from their stored send stages and the saved
-delay seed. The cumulative count grows from 262 to 490. Among recipients
-still eligible after the second batch, 12 belong to the cohort that
-scored higher at the high endpoint and 1,008 belong to the cohort that
-scored higher at the low endpoint. By Eq.~\eqref{eq:decomposition},
-factor~15 contributes an average of $+0.20$ logit to the former cohort
-and $-0.20$ to the latter. The complete mean changes are $-0.05$ and
-$-0.38$ logit, respectively, because other factors move at the same time.
-This accounts for a change in the feedback term used to score the next
-batch. The historical term and the Thompson draws also affect the final
-selection.
+A traversal changes one coordinate deliberately. In a campaign,
+several coordinates can move together as opens arrive. We therefore
+follow the same two groups between the first two feedback states
+of the simulated test campaign, as cumulative opens rise from 262
+to 490. Among recipients still eligible for the next batch, factor~15
+contributes an average of $+0.20$ logit to the first group and $-0.20$
+to the second. The other factors bring the total mean shifts to
+$-0.05$ and $-0.38$, respectively. The decomposition in
+Eq.~\eqref{eq:decomposition} shows how one factor can favor a group
+even as its mean logit falls. The historical term and the Thompson
+draws also contribute to the eventual selection.
 
-\paragraph{Shared structure across factors.}
-We compare training coordinates by Spearman correlation and compare
-factor responses by the overlap between their top 1\% of recipients
-ranked by logit swing. The largest absolute rank correlation is 0.71
-for factors~0 and~3. The largest recipient overlap is 24.8\% for
-factors~10 and~13, against an expected 1\% overlap for independently
-sampled uniform groups of the same size. The correlations measure
-co-variation of campaign coordinates and the overlaps measure shared
-recipient sensitivity. Both reveal some shared structure alongside the
-distinct responses seen in the traversal.
+\subsection{Assessing factor disentanglement}
 
-\paragraph{Recipient neighborhoods in the decoder.}
-Two-dimensional projections of the decoder rows suggested that eventual
-openers in campaign 149 were grouped together. We checked this in the
-original 32-dimensional weight space. Among the recipients with a
-recorded send, we stratified by deciles of historical open rate. Within
-each stratum, we compared all eventual openers with an equally sized
-random sample of non-openers, using the 20 nearest other recipients by
-Euclidean distance within that stratum. On average, 39.4\% of an opener's
-neighbors also opened, compared with 13.5\% of a non-opener's neighbors.
-This is a descriptive result for one campaign.
+Euler encoding and the linear decoder separate the factors'
+contributions to the logit. The learned representation may still
+share information across coordinates. Factors can vary together
+across campaigns, and different factors can have large effects on
+the same recipients. We examine these two forms of overlap separately.
+
+First, we compute Spearman rank correlations between normalized
+coordinates across training templates (Figure~\ref{fig:factor-overlap}a).
+The median absolute correlation is 0.23, and the strongest pair,
+factors~0 and~3, has a correlation of 0.71. The association means that
+campaigns ranked high on one of these two coordinates also tend to
+rank high on the other. Layer MinMax couples coordinates within each
+template, and the training data can introduce further dependence.
+A single-factor traversal can therefore visit combinations of angles
+that the encoder rarely or never produces.
+
+Second, we compare which recipients respond to each factor
+(Figure~\ref{fig:factor-overlap}b). For each factor, we take the 1\%
+of recipients with the largest peak-to-peak logit swing, which also
+captures responses that turn within the arc. We measure the share of
+each group that appears in the other. The median overlap is 0.7\%,
+close to the 1\% expected for two uniformly sampled groups of that
+size. Factors~10 and~13 share 24.8\% of their strongest-moving
+recipients. The two diagnostics thus reveal some specialization and
+some shared structure, with the strongest relationships appearing
+in different pairs. They describe the fitted model's behavior on
+XCampaign, where the underlying campaign factors are unknown.
+
+\subsection{Projections of the decoder weights}
+
+Each row of the decoder contains the cosine and sine weights for one
+recipient across all factors. Nearby rows translate a change in the
+Euler features into similar changes in logit. This gives a way to ask
+whether weights learned on past campaigns also place recipients with
+similar opening behavior near one another in a new campaign.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.98\textwidth]{shallow_decoder_projections.pdf}
+  \caption{Two-dimensional projections of the decoder weight vectors
+  using (a) t-SNE and (b) UMAP. Each point shown is a recipient who was
+  sent the first test campaign. Color indicates whether they opened it.
+  The outcome was used to color the points after projection.}
+  \Description{Green points mark eventual openers and gray points mark
+  other contacted recipients. In both projections, many openers occupy
+  a few local regions and overlap with other recipients.}
+  \label{fig:decoder-projection}
+\end{figure*}
+
+We project the 32-dimensional weight vectors with
+t-SNE~\cite{vandermaaten2008visualizing} and
+UMAP~\cite{mcinnes2018umap}, then color recipients by whether they
+opened the first test campaign. Figure~\ref{fig:decoder-projection}
+shows groups of eventual openers in both projections, with some
+overlap with non-openers. The maps suggest a neighborhood pattern,
+which we check in the original weight space.
+
+Historical engagement could explain the pattern if frequent openers
+also tend to have similar decoder weights. We restrict the comparison
+to recipients with a recorded send for the test campaign and match
+the distribution of historical open-rate deciles for openers and
+non-openers. For each recipient, we measure the share of eventual
+openers among their 20 nearest neighbors by Euclidean distance within
+the same decile. That share averages 39.4\% for eventual openers and
+13.5\% for non-openers. The result shows an association within
+historical open-rate strata for this campaign. The extent to which
+the pattern generalizes across campaigns remains open.
 
 \section{Discussion and Conclusion}
 
-A one-layer Euler encoder gives the bandit a campaign representation
-with a direct link between the learned angular geometry and recipient
-scores. On XCampaign, the proposed bandit reaches more openers at low
-sending fractions. The factor analysis shows how that representation
-can distinguish recipient groups and account for score changes as
-feedback arrives.
+The bandit of \v{Z}id et al. uses early opens to guide recipient
+selection without retraining. The shallow Euler autoencoder extends
+that idea by showing how changes in the campaign representation
+contribute to individual recipient scores. On XCampaign, the gains
+in recall are most pronounced at low sending fractions. The comparison
+is between complete systems, and a matched ablation with the same
+training and feedback rule would help determine how much of the gain
+comes from Euler encoding.
 
-The recall comparison evaluates the complete systems. The autoencoder,
-training settings, and aggregation of current opens all differ from the
-baseline. Isolating the performance contribution of Euler encoding would
-require a matched shallow model with the same training protocol and
-joint-feedback scoring. The dispersion reported here describes repeated
-simulations over the same ten templates. The interpretation uses one
-checkpoint and one feedback trace. XCampaign supplies send and open
-histories, so the evidence supports behavioral descriptions of the
-recipient groups. Testing whether the factors recover independent
-semantic variables would require additional campaign information or
-data with known generative factors~\cite{locatello2019challenging,carbonneau2022measuring}.
+The case study connects the learned angles to two kinds of behavior.
+Individual factors can distinguish groups of historically engaged
+recipients, and the decoder weights contain neighborhoods with
+similar opening outcomes. These results concern observed recipient
+behavior. Establishing whether the learned factors recover independent
+properties of campaigns would require additional campaign information
+or data with known factors~\cite{locatello2019challenging,carbonneau2022measuring}.
 
 \bibliographystyle{ACM-Reference-Format}
 \bibliography{ivanotym}
