@@ -83,8 +83,9 @@ reveal about the campaign and the audiences likely to open it?
   \caption{The shallow Euler autoencoder maps a campaign's open vector $x$
   to raw coordinates $z$ with a single linear layer. Layer MinMax yields
   $\bar z$, and the Euler block converts each normalized coordinate to a
-  cosine--sine pair using its learned angular stretch and offset. A linear
-  decoder and sigmoid give the recipient open scores $\hat{x}$.}
+  cosine--sine pair using its learned angular stretch and offset. The
+  linear decoder produces logits $\ell$, which the sigmoid maps to
+  recipient open scores $\hat{x}$.}
   \Description{The architecture proceeds from a binary open vector through
   one encoder layer, within-template min-max normalization, one circular
   arc per coordinate, a linear decoder, and a sigmoid.}
@@ -218,8 +219,10 @@ so a campaign can be encoded as soon as feedback is available.
   \begin{minipage}[t]{0.50\textwidth}
     \centering
     \textbf{(b) Recall metrics}\par\smallskip
+    % Match the table rules to the top and bottom of the plot's y-axis.
+    \vspace{2.6bp}
     \small
-    \renewcommand{\arraystretch}{1.2}
+    \renewcommand{\arraystretch}{1.35}
     \begin{tabular}{@{}lcc@{}}
       \toprule
       Metric & SAE baseline & Shallow Euler \\
@@ -464,17 +467,19 @@ This gives a way to ask whether weights learned on past campaigns also
 place recipients with similar opening behavior near one another in a new
 campaign.
 
+\newlength{\decoderpanelheight}
 \begin{figure*}[t]
   \centering
-  \begin{minipage}[t]{0.40\textwidth}
+  \setlength{\decoderpanelheight}{0.40\textwidth}
+  \begin{minipage}[t]{0.48\textwidth}
     \centering
     \textbf{(a) UMAP projection}\par\smallskip
-    \includegraphics[width=\linewidth]{shallow_decoder_projections.pdf}
+    \includegraphics[height=\decoderpanelheight]{shallow_decoder_projections.pdf}
   \end{minipage}\hfill
-  \begin{minipage}[t]{0.58\textwidth}
+  \begin{minipage}[t]{0.51\textwidth}
     \centering
     \textbf{(b) Factor weight clouds}\par\smallskip
-    \includegraphics[width=\linewidth]{shallow_decoder_weights.pdf}
+    \includegraphics[height=\decoderpanelheight]{shallow_decoder_weights.pdf}
   \end{minipage}
   \caption{Two views of the decoder weights. (a) UMAP projection showing
   recipients sent the first test campaign, colored by
