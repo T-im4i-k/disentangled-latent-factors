@@ -1,0 +1,278 @@
+% Build from this directory with pdflatex poster.tex.
+\pdfminorversion=7
+\pdfgentounicode=1
+\documentclass[a4paper,12pt]{article}
+\usepackage[margin=0pt]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{tgheros}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{
+  pdftitle={Interpretable Active Recommendation for Email Outreach with a Shallow Euler Autoencoder},
+  pdfauthor={Tymofii Ivanov},
+  pdfsubject={NIE-PML Semestral Project, four-sheet conference poster}
+}
+\graphicspath{{../paper/}}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+
+% Keep the MediaBox and CropBox at A4 so ordinary printing includes the marks.
+\ExplSyntaxOn
+\exp_args:Ne \pdfpageattr {%
+  /TrimBox~[
+    \dim_to_decimal_in_bp:n {8mm}~
+    \dim_to_decimal_in_bp:n {8mm}~
+    \dim_to_decimal_in_bp:n {202mm}~
+    \dim_to_decimal_in_bp:n {289mm}
+  ]~
+  /BleedBox~[
+    \dim_to_decimal_in_bp:n {7.2mm}~
+    \dim_to_decimal_in_bp:n {7.2mm}~
+    \dim_to_decimal_in_bp:n {202.8mm}~
+    \dim_to_decimal_in_bp:n {289.8mm}
+  ]
+}
+\ExplSyntaxOff
+
+\definecolor{navy}{HTML}{102C39}
+\definecolor{ink}{HTML}{172F3A}
+\definecolor{muted}{HTML}{465E69}
+\definecolor{teal}{HTML}{006B60}
+\definecolor{mint}{HTML}{9CE9CC}
+\definecolor{mist}{HTML}{ECF6F2}
+\definecolor{rulegray}{HTML}{CBD9D9}
+\definecolor{softwhite}{HTML}{E5F0F1}
+
+\newcommand{\type}[2]{\sffamily\fontsize{#1}{#2}\selectfont}
+\newcommand{\bodytext}{\type{13.4}{17}\color{ink}}
+\newcommand{\captiontext}{\type{11.3}{13.7}\color{muted}}
+\newcommand{\sectiontitle}[1]{{\type{22}{25}\bfseries\color{navy}#1}}
+\newcommand{\subheading}[1]{{\type{16.5}{19}\bfseries\color{navy}#1}}
+\newcommand{\labeltext}[1]{{\type{10.5}{12}\bfseries
+  \textls[85]{\MakeUppercase{#1}}}}
+
+% All positions are in millimetres from the upper-left corner of the A4 sheet.
+% The trim rectangle is (8,8) to (202,289), giving a 194 x 281 mm tile.
+\newcommand{\block}[4]{%
+  \node[anchor=north west, inner sep=0pt, outer sep=0pt] at (#1,#2) {%
+    \begin{minipage}[t]{#3mm}\raggedright\bodytext #4\end{minipage}};%
+}
+\newcommand{\figureat}[4]{%
+  \node[anchor=north west, inner sep=0pt, outer sep=0pt] at (#1,#2)
+    {\includegraphics[width=#3mm]{#4}};%
+}
+\newcommand{\card}[4]{\fill[mist] (#1,#2) rectangle (#3,#4);}
+\newcommand{\lineat}[3]{\draw[rulegray,line width=0.6pt] (#1,#3) -- (#2,#3);}
+\newcommand{\topband}{%
+  \fill[navy] (7.2,7.2) rectangle (202.8,96);
+  \fill[teal] (7.2,94.7) rectangle (202.8,96);
+}
+\newcommand{\lowerband}{%
+  \fill[teal] (7.2,7.2) rectangle (202.8,9.3);
+}
+\newcommand{\trimmarks}[1]{%
+  \draw[black,line width=0.35pt]
+    (5,8) -- (7,8) (8,5) -- (8,7)
+    (203,8) -- (205,8) (202,5) -- (202,7)
+    (5,289) -- (7,289) (8,290) -- (8,292)
+    (203,289) -- (205,289) (202,290) -- (202,292);
+  \node[anchor=north, inner sep=0pt, outer sep=0pt, text=muted,
+    font=\type{8}{9}] at (105,290.5) {#1};
+}
+\newenvironment{sheet}[1]{%
+  \thispagestyle{empty}\noindent\null
+  \begin{tikzpicture}[remember picture,overlay]
+  \begin{scope}[shift={(current page.north west)},x=1mm,y=-1mm]
+  \trimmarks{#1}%
+}{%
+  \end{scope}
+  \end{tikzpicture}\par
+}
+
+\begin{document}
+
+\begin{sheet}{1 / 4 \enspace TOP LEFT}
+  \topband
+  \block{16}{16}{178}{\color{mint}\labeltext{NIE-PML Semestral Project \enspace / \enspace Prague 2026}}
+  \block{16}{26}{178}{\color{white}\type{33}{34}\bfseries
+    Interpretable Active\\
+    Recommendation for\\
+    Email Outreach with a\\
+    Shallow Euler Autoencoder}
+  \block{16}{77}{178}{\color{softwhite}\type{13}{15}\textbf{Tymofii Ivanov}
+    \hspace{4mm}{\type{10.5}{12}\href{mailto:ivanotym@fit.cvut.cz}{ivanotym@fit.cvut.cz}}}
+  \block{16}{84}{178}{\color{softwhite}\type{10.5}{12}
+    Faculty of Information Technology, Czech Technical University in Prague}
+
+  \block{16}{103}{178}{\sectiontitle{Who should get a new campaign?}}
+  \block{16}{116}{178}{Sending to everyone is costly, and irrelevant emails can hurt
+    the sender's reputation. A new template has no opening history. We ask whether
+    early opens help reach more eventual openers within budget and trace how feedback
+    changes recipient scores.}
+
+  \card{16}{142}{194}{180}
+  \block{21}{146}{168}{\color{teal}\labeltext{Thompson Sampling for batch selection [1]}}
+  \block{21}{153}{168}{\type{15}{18}
+    \(\displaystyle s_j(t)=\alpha\varphi_j p_j+(1-\alpha)f_j(t)\)\quad
+    \(\longrightarrow\)\quad
+    \(\operatorname{Beta}\!\bigl(Gs_j(t),G[1-s_j(t)]\bigr)\)}
+  \block{21}{163}{168}{\type{12}{14.6}
+    After each batch, update feedback \(f_j(t)\) with new opens and keep the model
+    weights fixed. Combine feedback with historical open rate \(\varphi_j\) and
+    outgoing influence \(p_j\). Send to eligible recipients with the highest draws.}
+
+  \block{16}{186}{178}{\sectiontitle{A shallow autoencoder with learned arcs}}
+  \figureat{25}{198}{160}{shallow_architecture.pdf}
+  \block{16}{260}{178}{\type{13.4}{17}
+    Within each campaign, min--max scale the encoder coordinates. Each
+    \(\bar z_k\) maps to angle \(\theta_k=\beta_k+\gamma_k\bar z_k\) and
+    features \((\cos\theta_k,\sin\theta_k)\)~[2].}
+  \block{16}{274}{178}{\type{12.2}{15}
+    Train with randomly masked opens and positive-weighted binary cross-entropy.
+    For feedback, reconstruct all opens observed so far jointly. The baseline
+    averages single-open reconstructions.}
+\end{sheet}
+\newpage
+
+\begin{sheet}{2 / 4 \enspace TOP RIGHT}
+  \topband
+  \block{16}{17}{178}{\color{mint}\labeltext{Recall at a 5\% sending budget}}
+  \block{16}{29}{72}{\color{white}\type{55}{57}\bfseries 35.9\%}
+  \block{89}{34}{21}{\color{softwhite}\type{29}{31}\(\longrightarrow\)}
+  \block{112}{29}{82}{\color{mint}\type{55}{57}\bfseries 44.8\%}
+  \block{16}{55}{74}{\color{softwhite}\type{13}{15}\bfseries SAE baseline}
+  \block{112}{55}{82}{\color{softwhite}\type{13}{15}\bfseries Shallow Euler}
+  \block{16}{71}{172}{\color{white}\type{18.5}{23}\bfseries
+    At this budget, the shallow Euler bandit gains 8.94 percentage points in recall.}
+
+  \block{16}{103}{178}{\sectiontitle{Recall across sending budgets}}
+  \block{16}{116}{178}{On XCampaign (131,918 recipients and 160 templates), we tune on
+    five validation templates. For each of the ten test templates, we fit on
+    earlier campaigns and simulate ten runs per method with delayed opens.}
+
+  \figureat{16}{140}{88}{shallow_recall.pdf}
+  % Match the table rules to the top and bottom of the plot area.
+  \block{109}{140.96}{85}{\type{10.9}{13}
+    \setlength{\tabcolsep}{3.4pt}
+    \renewcommand{\arraystretch}{1.247}
+    \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrr@{}}
+      \toprule
+      \textbf{Sent} & \textbf{SAE baseline} & \textbf{Shallow Euler} \\
+      \midrule
+       5\% & \(35.88\pm7.82\) & \(44.82\pm6.37\) \\
+      15\% & \(81.85\pm2.42\) & \(85.31\pm2.69\) \\
+      25\% & \(92.36\pm1.25\) & \(93.93\pm1.58\) \\
+      35\% & \(95.93\pm1.16\) & \(96.41\pm1.03\) \\
+      50\% & \(97.45\pm0.80\) & \(97.45\pm0.76\) \\
+      75\% & \(98.79\pm0.43\) & \(98.78\pm0.39\) \\
+      \bottomrule
+    \end{tabular*}}
+  \block{109}{193.1}{85}{\centering\type{9.6}{11.5}Recall (\%), mean \(\pm\) SD\par}
+  \block{16}{204}{178}{\captiontext
+    Recall measures the share of eventual openers reached at each sending fraction.
+    The gain narrows as the budget grows.}
+
+  \card{16}{221}{194}{253}
+  \block{21}{225}{168}{\color{teal}\labeltext{Area under the full recall curve}}
+  \block{21}{233}{76}{\type{18}{21}\bfseries
+    0.8914 \(\pm\) 0.0118}
+  \block{110}{233}{79}{\type{18}{21}\bfseries\color{teal}
+    0.9082 \(\pm\) 0.0111}
+  \block{21}{243}{77}{\captiontext SAE baseline}
+  \block{110}{243}{79}{\captiontext Shallow Euler}
+
+  \block{16}{269}{178}{The comparison is between complete systems. A matched ablation holding training and
+    feedback fixed would isolate the contribution of Euler encoding}
+\end{sheet}
+\newpage
+
+\begin{sheet}{3 / 4 \enspace BOTTOM LEFT}
+  \lowerband
+  \block{16}{18}{178}{\sectiontitle{What changes when factor 15 moves?}}
+  \block{16}{31}{178}{We inspect the 16 factors of the model trained for the first
+    test campaign. To isolate one factor, we sweep its angle over the training range
+    and hold the other angles fixed.}
+
+  \card{16}{52}{194}{88}
+  \block{21}{56}{168}{\color{teal}\labeltext{Exact decomposition in logit space}}
+  \block{21}{63}{168}{\type{15}{18}
+    \(\displaystyle \ell_j(x)=b_j+\sum_k g_{jk}(\theta_k)\),\qquad
+    \(\displaystyle g_{jk}(\theta)=a_{jk}\cos\theta+c_{jk}\sin\theta\)}
+  \block{21}{76}{168}{\type{12}{14.6}
+    The change in a recipient's logit is the sum of changes in these terms.
+    The sigmoid maps the logit to a campaign-specific open score.}
+
+  \figureat{16}{95}{178}{shallow_latent_traversal.pdf}
+  \block{16}{164}{178}{\captiontext
+    \textbf{(a)} Observed spans cover the 5th to 95th percentiles in training.
+    Factor 15 uses nearly all of its \(141^\circ\) arc.
+    \textbf{(b)} Its strongest responders move in opposite directions.
+    \textbf{(c)} Reconstructed open-score shifts depend on the starting campaign.}
+
+  \lineat{16}{194}{186}
+  \block{16}{193}{178}{\sectiontitle{When 262 opens became 490}}
+  \block{16}{206}{178}{In the first simulated test campaign, factor 15 favored one
+    historically engaged group and lowered the logits of the other.
+    The table follows the two traversal groups among recipients still eligible.}
+  \block{16}{228}{178}{\type{12}{14.5}
+    \renewcommand{\arraystretch}{1.34}
+    \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
+      \toprule
+      \textbf{Higher logit at} & \textbf{Traversal group size} &
+      \textbf{Factor 15 mean shift} & \textbf{Total mean shift} \\
+      \midrule
+      High end of sweep & 30 & \(\phantom{-}+0.20\) & \(-0.05\) \\
+      Low end of sweep & 1,278 & \(-0.20\) & \(-0.38\) \\
+      \bottomrule
+    \end{tabular*}}
+  \block{16}{257}{178}{\captiontext
+    Group sizes are from the top 1\% by logit swing before filtering for
+    batch eligibility. Shifts are in logits.}
+  \block{16}{269}{178}{\bodytext
+    The groups' median historical open rates were 79.1\% and 31.2\%,
+    versus 3.5\% for the other recipients.}
+\end{sheet}
+\newpage
+
+\begin{sheet}{4 / 4 \enspace BOTTOM RIGHT}
+  \lowerband
+  \block{16}{18}{178}{\sectiontitle{Where factors share information}}
+  \figureat{17}{32}{176}{shallow_factor_overlap.pdf}
+  \block{16}{109}{178}{\type{12.2}{15}
+    Across factor pairs, median absolute Spearman correlation was \textbf{0.23}
+    (strongest \textbf{0.71}). The top 1\% groups by logit swing had
+    \textbf{0.7\%} median overlap and \textbf{24.8\%} maximum overlap.}
+  \block{16}{126}{178}{\captiontext
+    Contributions add by design. Establishing whether factors recover independent
+    campaign properties requires data with known factors or more campaign information.}
+
+  \lineat{16}{194}{141}
+  \block{16}{147}{178}{\sectiontitle{Who is nearby in decoder space?}}
+  \block{16}{159}{84}{\subheading{Recipient neighborhoods}}
+  \block{106}{159}{88}{\subheading{Weight pairs by factor}}
+  \figureat{22}{168}{73}{shallow_decoder_projections.pdf}
+  \figureat{111}{168}{77.8}{shallow_decoder_weights.pdf}
+  \block{16}{232}{84}{\captiontext
+    In the first test campaign, the 20 nearest neighbors in the 32-dimensional
+    weight space averaged \textbf{39.4\%} openers for openers and \textbf{13.5\%} for
+    non-openers, within matched historical open-rate deciles.}
+  \block{106}{233}{88}{\captiontext
+    In each cosine--sine weight cloud, distance from the origin gives
+    response amplitude. Direction gives the phase relative to the observed arc
+    (orange).}
+
+  \lineat{16}{194}{255}
+  \block{16}{261}{178}{\color{teal}\labeltext{References}}
+  \block{16}{268}{178}{\type{10}{12.3}\color{muted}
+    [1] \v{Z}id, Alves, and Kord\'{\i}k. \textit{Active Recommendation for Email Outreach Dynamics.}
+    CIKM, 2025.\par
+    [2] Cha and Thiyagalingam. \textit{Orthogonality-Enforced Latent Space in Autoencoders:
+    An Approach to Learning Disentangled Representations.} ICML, 2023.}
+\end{sheet}
+
+\end{document}
