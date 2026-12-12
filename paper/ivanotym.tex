@@ -37,8 +37,8 @@
   learned about campaigns and their audiences. We examine the angular ranges
   used by historical campaigns, vary individual factors in latent traversals,
   and trace their contributions as new opens arrive. We also examine how
-  the factors are related and use projections of decoder weights to study
-  similarities between recipients.
+  the factors are related and study decoder weights to understand
+  similarities between recipients and how they respond to individual factors.
 \end{abstract}
 
 \keywords{Email Outreach, Cold-Start Recommendation, Multi-Armed Bandits,
@@ -211,16 +211,47 @@ so a campaign can be encoded as soon as feedback is available.
 
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=0.98\textwidth]{shallow_recall.pdf}
-  \caption{Recall over the full sending range and at low sending fractions.
-  Lines show means over 100 simulations and shading shows one standard
-  deviation across simulations. The horizontal axis is the fraction of
-  eligible recipients contacted.}
-  \Description{Two plots compare the baseline and shallow Euler model.
-  The right panel enlarges sending fractions up to 35 percent, where the
-  shallow Euler model gains the most recall. The curves converge at larger
-  sending fractions.}
-  \label{fig:recall}
+  \begin{minipage}[t]{0.46\textwidth}
+    \vspace{0pt}
+    \centering
+    \includegraphics[width=\linewidth]{shallow_recall.pdf}
+    \caption{Mean recall over the full sending range across 100
+    simulations per method. Sending fraction is the share of eligible
+    recipients contacted.}
+    \Description{Recall rises faster for the shallow Euler model at
+    small sending fractions. The curves converge as more recipients
+    are contacted.}
+    \label{fig:recall}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.50\textwidth}
+    \vspace{0pt}
+    \centering
+    % Give the table its own caption type and hyperlink inside the shared float.
+    \makeatletter
+    \let\caption@type@warning\relax
+    \makeatother
+    \setcaptiontype{table}
+    \caption{Mean and standard deviation of recall metrics across 100
+    simulations per method.}
+    \Description{Shallow Euler increases Recall-AUC and recall at sending
+    fractions of 5 through 35 percent. The largest gain is at 5 percent.}
+    \label{tab:recall}
+    \small
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{@{}lcc@{}}
+      \toprule
+      Metric & SAE baseline & Shallow Euler \\
+      \midrule
+      Recall-AUC & $0.8914 \pm 0.0118$ & $0.9082 \pm 0.0111$ \\
+      Recall@5\%  & $0.3588 \pm 0.0782$ & $0.4482 \pm 0.0637$ \\
+      Recall@15\% & $0.8185 \pm 0.0242$ & $0.8531 \pm 0.0269$ \\
+      Recall@25\% & $0.9236 \pm 0.0125$ & $0.9393 \pm 0.0158$ \\
+      Recall@35\% & $0.9593 \pm 0.0116$ & $0.9641 \pm 0.0103$ \\
+      Recall@50\% & $0.9745 \pm 0.0080$ & $0.9745 \pm 0.0076$ \\
+      Recall@75\% & $0.9879 \pm 0.0043$ & $0.9878 \pm 0.0039$ \\
+      \bottomrule
+    \end{tabular}
+  \end{minipage}
 \end{figure*}
 
 \subsection{Recipient scores as sums of sinusoids}
@@ -317,28 +348,6 @@ Like \v{Z}id et al., we measure the share of eventual openers reached
 at a given sending fraction. We report recall at 25\%, 50\%, and 75\%
 for comparison with their results, alongside recall at smaller sending
 fractions and the area under the full recall curve (Recall-AUC).
-
-\begin{table}[b]
-  \caption{Mean and standard deviation of recall metrics across 100
-  simulations per method.}
-  \Description{Shallow Euler increases Recall-AUC and recall at sending
-  fractions of 5 through 35 percent. The largest gain is at 5 percent.}
-  \label{tab:recall}
-  \small
-  \begin{tabular}{@{}lcc@{}}
-    \toprule
-    Metric & SAE baseline & Shallow Euler \\
-    \midrule
-    Recall-AUC & $0.8914 \pm 0.0118$ & $0.9082 \pm 0.0111$ \\
-    Recall@5\%  & $0.3588 \pm 0.0782$ & $0.4482 \pm 0.0637$ \\
-    Recall@15\% & $0.8185 \pm 0.0242$ & $0.8531 \pm 0.0269$ \\
-    Recall@25\% & $0.9236 \pm 0.0125$ & $0.9393 \pm 0.0158$ \\
-    Recall@35\% & $0.9593 \pm 0.0116$ & $0.9641 \pm 0.0103$ \\
-    Recall@50\% & $0.9745 \pm 0.0080$ & $0.9745 \pm 0.0076$ \\
-    Recall@75\% & $0.9879 \pm 0.0043$ & $0.9878 \pm 0.0039$ \\
-    \bottomrule
-  \end{tabular}
-\end{table}
 
 Our reproduction closely matches the published recall at 25\%, 50\%,
 and 75\% sent (Table~\ref{tab:recall})~\cite{zid2025active}. The Euler
@@ -457,7 +466,7 @@ some shared structure, with the strongest relationships appearing
 in different pairs. They describe the fitted model's behavior on
 XCampaign, where the underlying campaign factors are unknown.
 
-\subsection{Projections of the decoder weights}
+\subsection{Recipient neighborhoods in the decoder}
 
 Each row of the decoder contains the cosine and sine weights for one
 recipient across all factors. Nearby rows translate a change in the
@@ -467,24 +476,40 @@ similar opening behavior near one another in a new campaign.
 
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=0.98\textwidth]{shallow_decoder_projections.pdf}
-  \caption{Two-dimensional projections of the decoder weight vectors
-  using (a) t-SNE and (b) UMAP. Each point shown is a recipient who was
-  sent the first test campaign. Color indicates whether they opened it.
-  The outcome was used to color the points after projection.}
-  \Description{Green points mark eventual openers and gray points mark
-  other contacted recipients. In both projections, many openers occupy
-  a few local regions and overlap with other recipients.}
-  \label{fig:decoder-projection}
+  \begin{minipage}[t]{0.47\textwidth}
+    \vspace{0pt}
+    \centering
+    \includegraphics[height=2.76in]{shallow_decoder_projections.pdf}
+    \caption{UMAP projection of decoder weight vectors. The points shown
+    are recipients sent the first test campaign. Color marks whether
+    they opened the message and is assigned after projection.}
+    \Description{Green points mark eventual openers and gray points mark
+    other contacted recipients. Many openers occupy a few local regions
+    and overlap with other recipients.}
+    \label{fig:decoder-projection}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.49\textwidth}
+    \vspace{0pt}
+    \centering
+    \includegraphics[height=2.76in]{shallow_decoder_weights.pdf}
+    \caption{Factor~15 decoder weights in the cosine--sine plane. Distance
+    from the origin gives amplitude $A_{j,15}$ and angle gives phase
+    $\delta_{j,15}$. The observed campaign arc is drawn at a fixed radius.
+    Color marks which endpoint gives a higher logit for the 1\% of
+    recipients with the largest logit swings. The dashed line marks
+    weights that contribute equally at the two endpoints.}
+    \Description{In the factor 15 decoder weight plane, the larger orange
+    group and the smaller green group lie on opposite sides of the dashed
+    line through the origin.}
+    \label{fig:decoder-weights}
+  \end{minipage}
 \end{figure*}
 
-We project the 32-dimensional weight vectors with
-t-SNE~\cite{vandermaaten2008visualizing} and
-UMAP~\cite{mcinnes2018umap}, then color recipients by whether they
-opened the first test campaign. Figure~\ref{fig:decoder-projection}
-shows groups of eventual openers in both projections, with some
-overlap with non-openers. The maps suggest a neighborhood pattern,
-which we check in the original weight space.
+We use UMAP~\cite{mcinnes2018umap} to project the 32-dimensional decoder
+weight vectors, then color recipients by whether they opened the first
+test campaign. Figure~\ref{fig:decoder-projection} shows groups of
+eventual openers interspersed with other contacted recipients. We
+check this neighborhood pattern in the original weight space.
 
 Historical engagement could explain the pattern if frequent openers
 also tend to have similar decoder weights. We restrict the comparison
@@ -496,6 +521,28 @@ the same decile. That share averages 39.4\% for eventual openers and
 13.5\% for non-openers. The result shows an association within
 historical open-rate strata for this campaign. The extent to which
 the pattern generalizes across campaigns remains open.
+
+\subsection{Amplitude and phase of decoder weights}
+
+The UMAP view compares complete decoder rows. To explain why the same
+movement along an arc can favor different recipients, we return to
+factor~15 and plot its two decoder weights directly
+(Figure~\ref{fig:decoder-weights}). In Eq.~\eqref{eq:decoder}, the
+length of each recipient's weight vector is the amplitude of the
+sinusoid, and its direction is the phase at which that sinusoid peaks.
+A campaign's angle selects how much of that amplitude contributes to
+the logit through $A_{j,15}\cos(\theta_{15}-\delta_{j,15})$.
+
+The observed arc puts the phases in context. A vector along the line
+through the arc midpoint has the same projection onto both endpoint
+directions, giving the same logit contribution at either end.
+The two traversal groups lie on opposite sides of this line. Their
+median amplitudes are similar (2.61 for the group that scores higher
+at the low end and 2.58 for the group that scores higher at the high
+end). Their median phases point in nearly opposite directions, at
+$-85^\circ$ and $88^\circ$, respectively. As the campaign angle moves
+from $-47^\circ$ to $94^\circ$, it moves away from the first group's peak
+and passes through the second group's peak shortly before the upper end.
 
 \section{Discussion and Conclusion}
 
