@@ -15,7 +15,7 @@
 
 \begin{document}
 
-\title[Active Recipient Selection with a Shallow Euler Autoencoder]{Interpretable Active Recipient Selection for Email Outreach with a Shallow Euler Autoencoder}
+\title[Active Recommendation with a Shallow Euler Autoencoder]{Interpretable Active Recommendation for Email Outreach with a Shallow Euler Autoencoder}
 
 \author{Tymofii Ivanov}
 \email{ivanotym@fit.cvut.cz}
@@ -81,7 +81,7 @@ reveal about the campaign and the audiences likely to open it?
   \centering
   \includegraphics[width=0.93\textwidth]{shallow_architecture.pdf}
   \caption{The shallow Euler autoencoder maps a campaign's open vector $x$
-  to raw coordinates $z$ with a single affine layer. Layer MinMax yields
+  to raw coordinates $z$ with a single linear layer. Layer MinMax yields
   $\bar z$, and the Euler block converts each normalized coordinate to a
   cosine--sine pair using its learned angular stretch and offset. A linear
   decoder and sigmoid give the recipient open scores $\hat{x}$.}
@@ -107,9 +107,8 @@ We take an architectural approach based on the deterministic autoencoder
 of Cha and Thiyagalingam~\cite{cha2023orthogonality}. Euler encoding assigns
 each coordinate its own cosine--sine pair. Combined with a linear decoder,
 this gives each factor an explicit contribution to a recipient's logit.
-The separation is a property of the decoder. Whether the learned factors
-vary independently or describe distinct campaign properties remains an
-empirical question~\cite{locatello2019challenging}.
+Whether the learned factors vary independently or describe distinct
+campaign properties remains an empirical question~\cite{locatello2019challenging}.
 
 We extend the bandit of \v{Z}id et al. with a shallow Euler autoencoder
 and compare recipient retrieval across sending budgets. We vary one
@@ -184,7 +183,7 @@ its coordinates change.
 
 \subsection{From opens to learned arcs}
 
-A single affine layer maps the open vector $x$ to a latent code
+A single linear layer maps the open vector $x$ to a latent code
 $z\in\mathbb{R}^d$ (Figure~\ref{fig:arch}). Layer MinMax expresses each
 coordinate relative to the others in the same template,
 \begin{equation}
@@ -212,30 +211,13 @@ so a campaign can be encoded as soon as feedback is available.
 \begin{figure*}[t]
   \centering
   \begin{minipage}[t]{0.46\textwidth}
-    \vspace{0pt}
     \centering
+    \textbf{(a) Full sending range}\par\smallskip
     \includegraphics[width=\linewidth]{shallow_recall.pdf}
-    \caption{Mean recall over the full sending range across 100
-    simulations per method. Sending fraction is the share of eligible
-    recipients contacted.}
-    \Description{Recall rises faster for the shallow Euler model at
-    small sending fractions. The curves converge as more recipients
-    are contacted.}
-    \label{fig:recall}
   \end{minipage}\hfill
   \begin{minipage}[t]{0.50\textwidth}
-    \vspace{0pt}
     \centering
-    % Give the table its own caption type and hyperlink inside the shared float.
-    \makeatletter
-    \let\caption@type@warning\relax
-    \makeatother
-    \setcaptiontype{table}
-    \caption{Mean and standard deviation of recall metrics across 100
-    simulations per method.}
-    \Description{Shallow Euler increases Recall-AUC and recall at sending
-    fractions of 5 through 35 percent. The largest gain is at 5 percent.}
-    \label{tab:recall}
+    \textbf{(b) Recall metrics}\par\smallskip
     \small
     \renewcommand{\arraystretch}{1.2}
     \begin{tabular}{@{}lcc@{}}
@@ -252,6 +234,13 @@ so a campaign can be encoded as soon as feedback is available.
       \bottomrule
     \end{tabular}
   \end{minipage}
+  \caption{Recall across 100 simulations per method. (a) Mean recall
+  by fraction of eligible recipients contacted. (b) Mean and standard
+  deviation of Recall-AUC and recall at selected sending fractions.}
+  \Description{The shallow Euler model reaches more eventual openers at
+  small sending fractions. The curves converge as more recipients are
+  contacted. The largest gain in the table is at 5 percent sent.}
+  \label{fig:recall}
 \end{figure*}
 
 \subsection{Recipient scores as sums of sinusoids}
@@ -350,9 +339,9 @@ for comparison with their results, alongside recall at smaller sending
 fractions and the area under the full recall curve (Recall-AUC).
 
 Our reproduction closely matches the published recall at 25\%, 50\%,
-and 75\% sent (Table~\ref{tab:recall})~\cite{zid2025active}. The Euler
+and 75\% sent (Figure~\ref{fig:recall}(b))~\cite{zid2025active}. The Euler
 model's advantage is concentrated early in the campaign
-(Figure~\ref{fig:recall}). When the sender can reach only 5\% of eligible
+(Figure~\ref{fig:recall}(a)). When the sender can reach only 5\% of eligible
 recipients, mean recall rises from 35.9\% to 44.8\%. The gain narrows as
 the sending budget grows, and the two methods reach similar recall at
 50\% and 75\% sent. Across all sending fractions, Recall-AUC rises from
@@ -468,46 +457,42 @@ XCampaign, where the underlying campaign factors are unknown.
 
 \subsection{Recipient neighborhoods in the decoder}
 
-Each row of the decoder contains the cosine and sine weights for one
-recipient across all factors. Nearby rows translate a change in the
-Euler features into similar changes in logit. This gives a way to ask
-whether weights learned on past campaigns also place recipients with
-similar opening behavior near one another in a new campaign.
+For each recipient, the decoder learns two weights per factor, one for
+the cosine feature and one for the sine feature. Recipients with similar
+weight vectors respond similarly to changes in the Euler features.
+This gives a way to ask whether weights learned on past campaigns also
+place recipients with similar opening behavior near one another in a new
+campaign.
 
 \begin{figure*}[t]
   \centering
-  \begin{minipage}[t]{0.47\textwidth}
-    \vspace{0pt}
+  \begin{minipage}[t]{0.40\textwidth}
     \centering
-    \includegraphics[height=2.76in]{shallow_decoder_projections.pdf}
-    \caption{UMAP projection of decoder weight vectors. The points shown
-    are recipients sent the first test campaign. Color marks whether
-    they opened the message and is assigned after projection.}
-    \Description{Green points mark eventual openers and gray points mark
-    other contacted recipients. Many openers occupy a few local regions
-    and overlap with other recipients.}
-    \label{fig:decoder-projection}
+    \textbf{(a) UMAP projection}\par\smallskip
+    \includegraphics[width=\linewidth]{shallow_decoder_projections.pdf}
   \end{minipage}\hfill
-  \begin{minipage}[t]{0.49\textwidth}
-    \vspace{0pt}
+  \begin{minipage}[t]{0.58\textwidth}
     \centering
-    \includegraphics[height=2.76in]{shallow_decoder_weights.pdf}
-    \caption{Factor~15 decoder weights in the cosine--sine plane. Distance
-    from the origin gives amplitude $A_{j,15}$ and angle gives phase
-    $\delta_{j,15}$. The observed campaign arc is drawn at a fixed radius.
-    Color marks which endpoint gives a higher logit for the 1\% of
-    recipients with the largest logit swings. The dashed line marks
-    weights that contribute equally at the two endpoints.}
-    \Description{In the factor 15 decoder weight plane, the larger orange
-    group and the smaller green group lie on opposite sides of the dashed
-    line through the origin.}
-    \label{fig:decoder-weights}
+    \textbf{(b) Factor weight clouds}\par\smallskip
+    \includegraphics[width=\linewidth]{shallow_decoder_weights.pdf}
   \end{minipage}
+  \caption{Two views of the decoder weights. (a) UMAP projection showing
+  recipients sent the first test campaign, colored by
+  whether they opened it. (b) Weight clouds for four factors across all
+  recipients. Orange curves show the
+  observed campaign arcs on the unit circle, aligned so that the midpoint
+  lies on the positive horizontal axis and the high-activation endpoint
+  lies above it.}
+  \Description{In panel (a), green openers concentrate in a few regions
+  and overlap with gray non-openers. In panel (b), factor 9 has a short
+  arc and compact cloud, factors 0 and 15 have wide arcs and elongated
+  clouds, and factor 10 is concentrated below the horizontal axis.}
+  \label{fig:decoder-weights}
 \end{figure*}
 
 We use UMAP~\cite{mcinnes2018umap} to project the 32-dimensional decoder
 weight vectors, then color recipients by whether they opened the first
-test campaign. Figure~\ref{fig:decoder-projection} shows groups of
+test campaign. Figure~\ref{fig:decoder-weights}(a) shows groups of
 eventual openers interspersed with other contacted recipients. We
 check this neighborhood pattern in the original weight space.
 
@@ -519,30 +504,29 @@ non-openers. For each recipient, we measure the share of eventual
 openers among their 20 nearest neighbors by Euclidean distance within
 the same decile. That share averages 39.4\% for eventual openers and
 13.5\% for non-openers. The result shows an association within
-historical open-rate strata for this campaign. The extent to which
-the pattern generalizes across campaigns remains open.
+historical open-rate strata for this campaign.
 
-\subsection{Amplitude and phase of decoder weights}
+\subsection{Comparing decoder weight clouds}
 
-The UMAP view compares complete decoder rows. To explain why the same
-movement along an arc can favor different recipients, we return to
-factor~15 and plot its two decoder weights directly
-(Figure~\ref{fig:decoder-weights}). In Eq.~\eqref{eq:decoder}, the
-length of each recipient's weight vector is the amplitude of the
-sinusoid, and its direction is the phase at which that sinusoid peaks.
-A campaign's angle selects how much of that amplitude contributes to
-the logit through $A_{j,15}\cos(\theta_{15}-\delta_{j,15})$.
+The UMAP view compares complete recipient weight vectors. To see how
+recipients respond to individual factors,
+Figure~\ref{fig:decoder-weights}(b) plots the cosine--sine weight pairs
+from Eq.~\eqref{eq:decoder}. Distance from the origin gives the amplitude
+of a recipient's sinusoid, and the direction of the weight vector gives
+its peak phase. We align each cloud with the midpoint of its observed
+arc so that phase is read relative to the angles that campaigns use.
+Weights above the horizontal axis give a larger logit contribution at
+the high-activation endpoint, and weights below it give a larger
+contribution at the low-activation endpoint.
 
-The observed arc puts the phases in context. A vector along the line
-through the arc midpoint has the same projection onto both endpoint
-directions, giving the same logit contribution at either end.
-The two traversal groups lie on opposite sides of this line. Their
-median amplitudes are similar (2.61 for the group that scores higher
-at the low end and 2.58 for the group that scores higher at the high
-end). Their median phases point in nearly opposite directions, at
-$-85^\circ$ and $88^\circ$, respectively. As the campaign angle moves
-from $-47^\circ$ to $94^\circ$, it moves away from the first group's peak
-and passes through the second group's peak shortly before the upper end.
+Factors~9 and~15 illustrate how the weights and angular range work
+together. Factor~9 combines a short arc with a compact cloud, so changing
+its activation has little effect on most recipients. Factor~15 has a
+wide arc and a cloud that extends far above and below the horizontal
+axis, consistent with the strong responses in both directions seen in
+the traversal. Cloud shape also shows which direction is more common.
+The logit is higher at the high-activation endpoint for 51\% of
+recipients on factor~0, compared with 28\% on factor~10.
 
 \section{Discussion and Conclusion}
 
