@@ -366,10 +366,11 @@ from campaigns to recipients by examining the decoder weights.
   (a) Spearman rank correlation of normalized coordinates across training
   templates. (b) The fraction of recipients shared by two factors'
   top 1\% groups, ranked by logit swing over the observed arcs.
-  Diagonals are omitted.}
-  \Description{The strongest rank correlation occurs between factors zero
-  and three. The most similar recipient groups occur for factors ten and
-  thirteen. Most pairs share few of their strongest-moving recipients.}
+  The diagonal in (b) is masked.}
+  \Description{Among distinct factors, the strongest rank correlation
+  occurs between factors zero and three. The most similar recipient
+  groups occur for factors ten and thirteen. Most pairs share few of
+  their strongest-moving recipients.}
   \label{fig:factor-overlap}
 \end{figure*}
 
@@ -438,9 +439,9 @@ the same recipients. We examine these two forms of overlap separately.
 
 First, we compute Spearman rank correlations between normalized
 coordinates across training templates (Figure~\ref{fig:factor-overlap}a).
-The median absolute correlation is 0.23, and the strongest pair,
-factors~0 and~3, has a correlation of 0.71. The association means that
-campaigns ranked high on one of these two coordinates also tend to
+Across distinct factor pairs, the median absolute correlation is 0.23.
+The strongest pair, factors~0 and~3, has a correlation of 0.71.
+Campaigns ranked high on one of these two coordinates also tend to
 rank high on the other. Layer MinMax couples coordinates within each
 template, and the training data can introduce further dependence.
 A single-factor traversal can therefore visit combinations of angles
