@@ -200,6 +200,13 @@ class EulerEncoding(nn.Module):
         return torch.stack((X_cos, X_sin), dim=-1).flatten(-2)
 
 
+class LinearizedEulerEncoding(nn.Module):
+    """Use the first-order approximation (1, theta) for each angle."""
+
+    def forward(self, theta):
+        return torch.stack((torch.ones_like(theta), theta), dim=-1).flatten(-2)
+
+
 class AbstractDisentanglingAutoencoder(nn.Module, ABC):
     """Autoencoder training and inference for models with traversable latents."""
 
@@ -370,3 +377,11 @@ class ShallowDisentanglingAutoencoder(AbstractDisentanglingAutoencoder):
 
     def decode(self, X):
         return self.decoder(self.dropout(self.euler(X)))
+
+
+class ShallowLinearizedEulerAutoencoder(ShallowDisentanglingAutoencoder):
+    """Shallow autoencoder with the affine approximation to Euler features."""
+
+    def __init__(self, n: int, d: int, dropout_p=0.0):
+        super().__init__(n, d, dropout_p=dropout_p)
+        self.add_module("euler", LinearizedEulerEncoding())

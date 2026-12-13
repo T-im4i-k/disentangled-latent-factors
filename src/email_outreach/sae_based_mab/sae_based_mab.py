@@ -22,6 +22,7 @@ from email_outreach.sae_based_mab.sae import (
     DeepDisentanglingAutoencoder,
     ShallowAutoencoder,
     ShallowDisentanglingAutoencoder,
+    ShallowLinearizedEulerAutoencoder,
 )
 from email_outreach.sae_based_mab.template_weight import (
     AbstractTemplateWeight, TemplateWeightFactory)
@@ -83,6 +84,10 @@ class ContextualBanditWithAutoencoder(AbstractContextualModel):
                 )
             case "shallow_disentangling":
                 self._autoencoder = ShallowDisentanglingAutoencoder(
+                    n, d, dropout_p=self.config.dropout
+                )
+            case "shallow_disentangling_linearized":
+                self._autoencoder = ShallowLinearizedEulerAutoencoder(
                     n, d, dropout_p=self.config.dropout
                 )
             case "deep_disentangling":

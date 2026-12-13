@@ -116,7 +116,10 @@ class ContextualBanditWithAutoencoderConfig:
     negative_feedback_ratio: float = 0.1
     legacy_sae: bool = True
     autoencoder_type: Literal[
-        "shallow", "shallow_disentangling", "deep_disentangling"
+        "shallow",
+        "shallow_disentangling",
+        "shallow_disentangling_linearized",
+        "deep_disentangling",
     ] = "shallow"
     # None uses the model's default. Use -1 to disable early stopping.
     early_stopping_patience: int = -1
