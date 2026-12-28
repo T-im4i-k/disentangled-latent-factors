@@ -34,7 +34,9 @@ class AbstractContextualModel(ABC):
         self._val = None
 
     @abstractmethod
-    def fit(self, train: AutoencoderDataset, val: AutoencoderDataset) -> None:
+    def fit(
+        self, train: AutoencoderDataset, val: AutoencoderDataset | None = None
+    ) -> None:
         self._train = train
         self._val = val
 
@@ -108,7 +110,7 @@ class AbstractContextualModel(ABC):
         )
         train, test = datasets[0], datasets[1]
         model = cls(config=config)
-        model.fit(train, test)
+        model.fit(train, val=None)
         metrics: list[ContextualBanditMetrics] = model.predict(test)
 
         current_folder = experiments_folder / (
@@ -220,7 +222,7 @@ class AbstractContextualModel(ABC):
         config = ContextualBanditWithAutoencoderConfig(**cfg_dict)
         model = cls(config=config)
 
-        model.fit(train, val)
+        model.fit(train, val=val)
         metrics = model.predict(val)
 
         score = calculate_auc(metrics)

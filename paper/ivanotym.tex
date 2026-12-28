@@ -122,9 +122,11 @@ the same campaign.
 
 The framework of \v{Z}id et al.~\cite{zid2025active} uses historical
 opens to learn which recipients provide information about one another.
-Let $X\in\{0,1\}^{n\times m}$ record opens from $n$ historical templates
-and $m$ recipients. A row is the open vector for one template. For a new
-campaign, $x(t)\in\{0,1\}^m$ records the opens received by time $t$.
+Let $X,S\in\{0,1\}^{n\times m}$ record opens and sends for $n$ historical
+templates and $m$ recipients. The indicator $S_{ij}$ records whether
+template $i$ was sent to recipient $j$, and $X_{ij}$ records whether
+$j$ opened it. Thus $X_{ij}\le S_{ij}$. For a new campaign,
+$x(t)\in\{0,1\}^m$ records the opens received by time $t$.
 
 \subsection{The original shallow autoencoder}
 
@@ -158,10 +160,17 @@ The bandit assigns recipient $j$ the score
   s_j(t) = \alpha\,\varphi_j p_j + (1-\alpha)\,f_j(t),
   \label{eq:score}
 \end{equation}
-where $\varphi_j$ is the proportion of historical templates opened by
-$j$, and $p_j$ is the average of $\Sigma_{ji}$ across other recipients
-$i$. The product gives more weight to recipients who both tend to open
-and provide information about others. The feedback term $f_j(t)$ is
+where $\varphi_j$ measures historical activity and $p_j$ measures
+outgoing influence.
+\begin{equation}
+  \varphi_j = \frac{\sum_{i=1}^{n} X_{ij}}{\sum_{i=1}^{n} S_{ij}},
+  \qquad
+  p_j = \frac{1}{m-1}\sum_{i\ne j}\Sigma_{ji}.
+  \label{eq:activity-influence}
+\end{equation}
+We retain recipients with at least one training open, so each has at
+least one recorded send. The product gives more weight to recipients who
+both tend to open and provide information about others. The feedback term $f_j(t)$ is
 the average of $\Sigma_{ij}$ over recipients $i$ who have opened the
 new campaign so far. It is zero before the first open.
 

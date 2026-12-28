@@ -51,7 +51,6 @@ class ContextualBanditWithAutoencoder(AbstractContextualModel):
         self._template_weight: AbstractTemplateWeight | None = None
 
         self.calculated_metrics: list[ContextualBanditMetrics] = []
-        self.sent_at_stage: dict[int, int] = {}
         self.user_mask: list[np.ndarray] = []
 
         self._naive_f_partial: torch.Tensor | None = None
@@ -63,11 +62,8 @@ class ContextualBanditWithAutoencoder(AbstractContextualModel):
         return self._autoencoder
 
     def fit(
-        self,
-        train: AutoencoderDataset,
-        val: AutoencoderDataset,
+        self, train: AutoencoderDataset, val: AutoencoderDataset | None = None
     ) -> None:
-
         super().fit(train, val)
 
         weight_config = self.config.to_dict() | {
@@ -105,8 +101,6 @@ class ContextualBanditWithAutoencoder(AbstractContextualModel):
         #     with args_path.open("w", encoding="utf-8") as f:
         #         json.dump(args, f)
 
-        self._naive_f_partial: torch.Tensor = torch.zeros(train.num_users)
-
         logger.info("Fitting the autoencoder")
 
         if self.config.double_sae:
@@ -119,13 +113,12 @@ class ContextualBanditWithAutoencoder(AbstractContextualModel):
 
             self._negative_autoencoder.fit(
                 NegativeAutoencoderDataset(train, noise=self.config.noise, legacy=self.config.legacy_sae),
-                val=NegativeAutoencoderDataset(val),
+                val=NegativeAutoencoderDataset(val) if val is not None else None,
                 epochs=self.config.epochs,
                 lr=self.config.lr,
                 batch_size=self.config.batch_size,
                 weight_decay=self.config.wd,
                 positive_weight=self.config.negative_weight,
-                early_stopping_patience=self.config.early_stopping_patience,
             )
 
             # np.save(ROOT_FOLDER / "additional_data" / "proj" / "neg_sae_D.npy", self._negative_autoencoder.D.detach().numpy())
@@ -133,13 +126,12 @@ class ContextualBanditWithAutoencoder(AbstractContextualModel):
 
         self.autoencoder.fit(
             PositiveAutoencoderDataset(train, noise=self.config.noise, legacy=self.config.legacy_sae),
-            val=PositiveAutoencoderDataset(val),
+            val=PositiveAutoencoderDataset(val) if val is not None else None,
             epochs=self.config.epochs,
             lr=self.config.lr,
             batch_size=self.config.batch_size,
             weight_decay=self.config.wd,
             positive_weight=self.config.positive_weight,
-            early_stopping_patience=self.config.early_stopping_patience,
         )
 
         # torch.save(self.autoencoder, ROOT_FOLDER / "interpretability" / "data" / "autoencoder.pt")
@@ -156,6 +148,9 @@ class ContextualBanditWithAutoencoder(AbstractContextualModel):
         all_metrics: list[ContextualBanditMetrics] = []
 
         for mailshot_index, mailshot_id in enumerate(data.mailshot_ids):
+            sent_at_stage: dict[int, int] = {}
+            self._naive_f_partial = None
+            self.user_mask.clear()
             already_sent: list[int] = []
             already_scored: list[float] = []
             opened: torch.tensor = torch.zeros(self._train.num_users)
@@ -182,12 +177,12 @@ class ContextualBanditWithAutoencoder(AbstractContextualModel):
                 )
                 already_sent.extend(predicted_batch)
                 already_scored.extend(predicted_scores)
-                self.sent_at_stage.update({user: batch_i for user in predicted_batch})
+                sent_at_stage.update({user: batch_i for user in predicted_batch})
                 opens_from_batch: set[int] = set(
                     self.update_opens(
                         data,
                         mailshot_id,
-                        self.sent_at_stage,
+                        sent_at_stage,
                         int(self.config.T / self.config.num_splits),
                     )
                 )
@@ -211,7 +206,7 @@ class ContextualBanditWithAutoencoder(AbstractContextualModel):
             for m in metrics:
                 m.stage = self.config.num_splits
 
-            for user, stage in self.sent_at_stage.items():
+            for user, stage in sent_at_stage.items():
                 metrics[user].stage = stage
             for user, score in zip(already_sent, already_scored):
                 metrics[user].prediction = score
@@ -230,7 +225,7 @@ class ContextualBanditWithAutoencoder(AbstractContextualModel):
     ) -> list[int]:
         opened_indices: list[int] = []
         grouped_sent_at_stage = defaultdict(list)
-        max_stage = max(sent_at_stage.values())
+        max_stage = max(sent_at_stage.values(), default=-1)
         for user, stage in sent_at_stage.items():
             grouped_sent_at_stage[stage].append(user)
 
@@ -249,44 +244,39 @@ class ContextualBanditWithAutoencoder(AbstractContextualModel):
         batch_size = 256
         input_dim = self._train.num_users
 
-        all_averages = []
-        all_variances = []
+        if input_dim < 2:
+            return torch.zeros(input_dim)
+
+        scores = []
 
         for start in range(0, input_dim, batch_size):
             end = min(start + batch_size, input_dim)
             users = torch.zeros(end - start, input_dim)
-            for i in range(start, end):
-                users[i - start, i] = 1
+            users.diagonal(offset=start).fill_(1)
             no_self_users = self.autoencoder.predict(users)
-            for i in range(start, end):
-                no_self_users[i - start, i] = 0
+            no_self_users.diagonal(offset=start).zero_()
 
-            averages = no_self_users.mean(dim=1)
-            variances = no_self_users.var(dim=1)
+            match self.config.p_type:
+                case "mean":
+                    scores.append(no_self_users.sum(dim=1) / (input_dim - 1))
+                case "var":
+                    scores.append(4 * no_self_users.var(dim=1))
+                case "std":
+                    scores.append(2 * no_self_users.std(dim=1))
+                case _:
+                    raise ValueError("Unknown p value")
 
-            all_averages.append(averages)
-            all_variances.append(variances)
-
-        all_averages = torch.cat(all_averages)
-        all_variances = torch.cat(all_variances)
-
-        match self.config.p_type:
-            case "mean":
-                return all_averages
-            case "var":
-                return 4 * all_variances
-            case "std":
-                return 2 * torch.sqrt(all_variances)
-            case _:
-                raise ValueError("Unknown p value")
+        return torch.cat(scores)
 
     # ===== f =====
 
     def calculate_f(
         self, results: torch.Tensor, newly_opened: set[int]
     ) -> torch.Tensor:
-        if results.sum() == 0:
+        num_opens = results.sum()
+        if self._naive_f_partial is None or num_opens == 0:
             self._naive_f_partial = torch.zeros_like(results)
+        if num_opens == 0:
             return torch.zeros_like(results)
 
         f = torch.zeros_like(results, dtype=torch.float)
@@ -298,7 +288,7 @@ class ContextualBanditWithAutoencoder(AbstractContextualModel):
             f += current_f
 
         self._naive_f_partial += f
-        normalized_f = self._naive_f_partial / sum(results)
+        normalized_f = self._naive_f_partial / num_opens
 
         return normalized_f
 

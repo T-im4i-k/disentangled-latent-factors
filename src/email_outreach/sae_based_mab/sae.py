@@ -7,35 +7,12 @@ import torch.nn.init as init
 import torch.optim as optim
 from torch.utils.data import DataLoader, Dataset
 
-from email_outreach.utils.common_utils import set_seed
-
 # References:
 # - Sedhain S. et al., "AutoRec: Autoencoders Meet Collaborative Filtering," WWW 2015.
 #   https://arxiv.org/abs/1508.01195
 # - "Shallow linear autoencoders for collaborative filtering" approaches in related CF literature.
 
 logger = logging.getLogger(__name__)
-
-
-class EarlyStopper:
-    def __init__(self, patience: int = 5, min_delta=0.0):
-        if type(patience) is not int or (patience != -1 and patience < 1):
-            raise ValueError("early_stopping_patience must be a positive integer or -1")
-        self.patience = patience
-        self.min_delta = min_delta
-        self.best = float("inf")
-        self.counter = 0
-
-    def __call__(self, metric):
-        """Returns True when training should stop."""
-        if self.patience == -1:
-            return False
-        if metric < self.best - self.min_delta:
-            self.best = metric
-            self.counter = 0
-        else:
-            self.counter += 1
-        return self.counter >= self.patience
 
 
 class ShallowAutoencoder(nn.Module):
@@ -95,23 +72,19 @@ class ShallowAutoencoder(nn.Module):
     def fit(
         self,
         train: Dataset,
-        val: Dataset,
+        val: Dataset | None,
         epochs,
         lr,
         batch_size,
         weight_decay,
         positive_weight,
-        *,
-        early_stopping_patience: int,
     ):
-
-        if self.legacy:
-            early_stopping_patience = -1
-        
-        stop = EarlyStopper(patience=early_stopping_patience)
-
         train_loader = DataLoader(train, batch_size=batch_size, shuffle=True)
-        val_loader = DataLoader(val, batch_size=batch_size, shuffle=False)
+        val_loader = (
+            DataLoader(val, batch_size=batch_size, shuffle=False)
+            if val is not None
+            else None
+        )
         optimizer = optim.AdamW(self.parameters(), lr=lr, weight_decay=weight_decay)
         scheduler = optim.lr_scheduler.ExponentialLR(optimizer, gamma=0.97)
         criterion = nn.BCELoss(reduction="none")
@@ -142,27 +115,23 @@ class ShallowAutoencoder(nn.Module):
             scheduler.step()
 
             train_loss = epoch_loss / max(epoch_count, 1)
-            val_loss = self._evaluate(val_loader, positive_weight, criterion)
-
             self.training_metrics["train_loss"].append(train_loss)
-            self.training_metrics["val_loss"].append(val_loss)
+            val_log = ""
+            if val_loader is not None:
+                val_loss = self._evaluate(val_loader, positive_weight, criterion)
+                self.training_metrics["val_loss"].append(val_loss)
+                val_log = f" - val_loss: {val_loss:.6f}"
 
             logger.info(
-                "Epoch %d/%d - train_loss: %.6f - val_loss: %.6f - lr: %.2e",
+                "Epoch %d/%d - train_loss: %.6f%s - lr: %.2e",
                 epoch,
                 epochs,
                 train_loss,
-                val_loss,
+                val_log,
                 scheduler.get_last_lr()[0],
             )
 
-            print(
-                f"Epoch {epoch}/{epochs} - train_loss: {train_loss:.6f} - val_loss: {val_loss:.6f} - lr: {scheduler.get_last_lr()[0]:.2e}"
-            )
-
-            if stop(val_loss):
-                break
-
+        self.eval()
         return self.training_metrics
 
     def predict(self, X):
@@ -267,19 +236,19 @@ class AbstractDisentanglingAutoencoder(nn.Module, ABC):
     def fit(
         self,
         train: Dataset,
-        val: Dataset,
+        val: Dataset | None,
         epochs,
         lr,
         batch_size,
         weight_decay,
         positive_weight,
-        *,
-        early_stopping_patience: int,
     ):
-        stop = EarlyStopper(patience=early_stopping_patience)
-
         train_loader = DataLoader(train, batch_size=batch_size, shuffle=True)
-        val_loader = DataLoader(val, batch_size=batch_size, shuffle=False)
+        val_loader = (
+            DataLoader(val, batch_size=batch_size, shuffle=False)
+            if val is not None
+            else None
+        )
         optimizer = optim.AdamW(self.parameters(), lr=lr, weight_decay=weight_decay)
         scheduler = optim.lr_scheduler.ExponentialLR(optimizer, gamma=0.97)
         criterion = nn.BCELoss(reduction="none")
@@ -307,27 +276,23 @@ class AbstractDisentanglingAutoencoder(nn.Module, ABC):
             scheduler.step()
 
             train_loss = epoch_loss / max(epoch_count, 1)
-            val_loss = self._evaluate(val_loader, positive_weight, criterion)
-
             self.training_metrics["train_loss"].append(train_loss)
-            self.training_metrics["val_loss"].append(val_loss)
+            val_log = ""
+            if val_loader is not None:
+                val_loss = self._evaluate(val_loader, positive_weight, criterion)
+                self.training_metrics["val_loss"].append(val_loss)
+                val_log = f" - val_loss: {val_loss:.6f}"
 
             logger.info(
-                "DA Epoch %d/%d - train_loss: %.6f - val_loss: %.6f - lr: %.2e",
+                "DA Epoch %d/%d - train_loss: %.6f%s - lr: %.2e",
                 epoch,
                 epochs,
                 train_loss,
-                val_loss,
+                val_log,
                 scheduler.get_last_lr()[0],
             )
 
-            print(
-                f"Epoch {epoch}/{epochs} - train_loss: {train_loss:.6f} - val_loss: {val_loss:.6f} - lr: {scheduler.get_last_lr()[0]:.2e}"
-            )
-
-            if stop(val_loss):
-                break
-
+        self.eval()
         return self.training_metrics
 
     @torch.no_grad()
