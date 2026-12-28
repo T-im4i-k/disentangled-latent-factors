@@ -44,6 +44,9 @@ class AbstractContextualModel(ABC):
     def predict(self, data: AutoencoderDataset) -> list[ContextualBanditMetrics]:
         pass
 
+    def _save_autoencoder(self, folder: Path) -> None:
+        raise NotImplementedError("This model does not support saving an autoencoder.")
+
     @classmethod
     def test(
         cls,
@@ -52,6 +55,7 @@ class AbstractContextualModel(ABC):
         repetitions: int,
         version: str,
         n_jobs,
+        save_interpretability: bool = False,
     ) -> None:
         if len(split_sizes) != 1:
             raise ValueError("Only one split size is allowed for this experiment.")
@@ -76,7 +80,8 @@ class AbstractContextualModel(ABC):
                 repetition=repetition,
                 i=i,
                 current_split_size=current_split_size,
-                seed = int(gen.integers(0, 2**32 - 1))
+                seed=int(gen.integers(0, 2**32 - 1)),
+                save_interpretability=save_interpretability,
             )
             for repetition in range(repetitions)
             for i, current_split_size in enumerate(range(split_size, 0, -1))
@@ -93,7 +98,8 @@ class AbstractContextualModel(ABC):
         repetition,
         i,
         current_split_size,
-        seed: int
+        seed: int,
+        save_interpretability: bool = False,
     ):
 
         gen = np.random.default_rng(seed)
@@ -103,11 +109,13 @@ class AbstractContextualModel(ABC):
         logger.info(
             f"Experiment {i + 1}/{split_size} - Repetition {repetition + 1}/{repetitions}"
         )
-        datasets = AutoencoderDataset.from_disk_data_split(
-            sender_id,
-            split_sizes=[1, current_split_size - 1],
-            remove_users_below_n_opens=1, seed = int(gen.integers(0, 2**32 - 1))
-        )
+        dataset_args = {
+            "sender_id": sender_id,
+            "split_sizes": [1, current_split_size - 1],
+            "remove_users_below_n_opens": 1,
+            "seed": int(gen.integers(0, 2**32 - 1)),
+        }
+        datasets = AutoencoderDataset.from_disk_data_split(**dataset_args)
         train, test = datasets[0], datasets[1]
         model = cls(config=config)
         model.fit(train, val=None)
@@ -120,6 +128,13 @@ class AbstractContextualModel(ABC):
         logger.info(f"Current folder: {current_folder}. Saving results...")
         ContextualBanditMetrics.to_csv_gz(metrics, folder=current_folder)
         config.to_json_file(folder=current_folder)
+
+        if save_interpretability:
+            folder = current_folder / "interpretability"
+            folder.mkdir(exist_ok=True)
+            model._save_autoencoder(folder)
+            with (folder / "dataset_args.json").open("w", encoding="utf-8") as f:
+                json.dump(dataset_args, f, indent=4)
 
     @classmethod
     def grid_search(

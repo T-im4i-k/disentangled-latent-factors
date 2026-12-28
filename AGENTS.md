@@ -58,7 +58,6 @@ Use Python 3.12+ and `python -m pip install -e .` from the repo root so the CLI 
 2. **Select by validation Recall-AUC, then test the winner.**
 
    ```bash
-   mkdir -p src/email_outreach/interpretability/data
    grid-search --sender_id 1 --model contextual_bandit --version deep-demo --split_sizes 5 10 --n_jobs 1
    test-any-model --sender_id 1 --model contextual_bandit --experiment_version deep-demo --split_sizes 10 --repetitions 10 --n_jobs 1
    ```
@@ -67,9 +66,22 @@ Use Python 3.12+ and `python -m pip install -e .` from the repo root so the CLI 
 
    Testing refits for each of the last 10 templates per repetition using the templates before it as training data. Ten repetitions give 100 simulations. Each writes `results.csv.gz` and `config.json` under `exp_<fold>_<repetition>/` beside the winning config. Point `notes/experiment_summary_template.ipynb` at that version to generate tables and curves.
 
+3. **Optional interpretability checkpoints.** Add `--save_interpretability` to `test-any-model` or pass `save_interpretability=True` to `ContextualBanditWithAutoencoder.test()`. Each worker writes to its own `exp_<fold>_<repetition>/interpretability/` folder. The first campaign of the first repetition is `exp_1_0`. Each folder contains the full fitted `autoencoder.pt`, its constructor arguments in `autoencoder_args.json`, and the exact split arguments including the simulation seed in `dataset_args.json`. Double SAE also saves `negative_autoencoder.pt`.
+
+   To reload a trusted checkpoint, set `artifact_dir` to that folder and use the same sender Parquet file.
+
+   ```python
+   import json
+   import torch
+   from email_outreach.sae_based_mab.dataset import AutoencoderDataset
+
+   dataset_args = json.loads((artifact_dir / "dataset_args.json").read_text())
+   train, test, _ = AutoencoderDataset.from_disk_data_split(**dataset_args)
+   autoencoder = torch.load(artifact_dir / "autoencoder.pt", weights_only=False).eval()
+   ```
+
 ## Reproducibility caveats
 
 - For old configs such as `true_baseline`, check keys against the current dataclass. Constant alpha now lives in `alpha_params`.
-- Both workflows overwrite shared dumps in `interpretability/data/`. Parallel fits can race on these files. For an interpretable checkpoint, use one worker and a single fold/repetition, and keep the checkpoint together with its split arguments.
 - The test runner currently passes the evaluated template to `fit()` as validation, so it can influence early stopping. Grid prediction also reuses `sent_at_stage` across validation templates. Check these behaviors before treating new runs as clean held-out comparisons.
 - The loader simulates exponential delays with the observed delay in minutes as the scale. In mean `p` scoring, the code zeroes self influence and still divides by the full recipient count. Read the implementation and saved configs when reconciling results with the manuscript's equations.

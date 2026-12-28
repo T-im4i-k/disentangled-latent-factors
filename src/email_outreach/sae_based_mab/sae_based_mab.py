@@ -3,6 +3,7 @@ import logging
 from collections import defaultdict
 from copy import deepcopy
 from functools import cached_property
+from pathlib import Path
 
 import numpy as np
 import torch
@@ -72,34 +73,25 @@ class ContextualBanditWithAutoencoder(AbstractContextualModel):
         }
         self._template_weight = TemplateWeightFactory.from_config(weight_config)
 
-        n, d = train.num_users, self.config.d
+        self._autoencoder_args = {
+            "n": train.num_users,
+            "d": self.config.d,
+            "dropout_p": self.config.dropout,
+        }
         match self.config.autoencoder_type:
             case "shallow":
-                self._autoencoder = ShallowAutoencoder(
-                    n, d, dropout_p=self.config.dropout, legacy=self.config.legacy_sae
-                )
+                self._autoencoder_args["legacy"] = self.config.legacy_sae
+                self._autoencoder = ShallowAutoencoder(**self._autoencoder_args)
             case "shallow_disentangling":
-                self._autoencoder = ShallowDisentanglingAutoencoder(
-                    n, d, dropout_p=self.config.dropout
-                )
+                self._autoencoder = ShallowDisentanglingAutoencoder(**self._autoencoder_args)
             case "shallow_disentangling_linearized":
-                self._autoencoder = ShallowLinearizedEulerAutoencoder(
-                    n, d, dropout_p=self.config.dropout
-                )
+                self._autoencoder = ShallowLinearizedEulerAutoencoder(**self._autoencoder_args)
             case "deep_disentangling":
-                self._autoencoder = DeepDisentanglingAutoencoder(
-                    n, d, dropout_p=self.config.dropout
-                )
+                self._autoencoder = DeepDisentanglingAutoencoder(**self._autoencoder_args)
             case _:
                 raise ValueError(
                     f"Unknown autoencoder_type: {self.config.autoencoder_type!r}"
                 )
-
-        # if isinstance(self._autoencoder, AbstractDisentanglingAutoencoder):
-        #     args = {"n": n, "d": d, "dropout_p": self.config.dropout}
-        #     args_path = ROOT_FOLDER / "interpretability" / "data" / "autoencoder_args.json"
-        #     with args_path.open("w", encoding="utf-8") as f:
-        #         json.dump(args, f)
 
         logger.info("Fitting the autoencoder")
 
@@ -134,8 +126,6 @@ class ContextualBanditWithAutoencoder(AbstractContextualModel):
             positive_weight=self.config.positive_weight,
         )
 
-        # torch.save(self.autoencoder, ROOT_FOLDER / "interpretability" / "data" / "autoencoder.pt")
-
         # np.save(ROOT_FOLDER / "additional_data" / "proj" /"sae_D.npy", self.autoencoder.D.detach().numpy())
         # np.save(ROOT_FOLDER / "additional_data" / "proj" /"sae_E.npy", self.autoencoder.E.detach().numpy())
         #
@@ -143,6 +133,14 @@ class ContextualBanditWithAutoencoder(AbstractContextualModel):
         # np.save(ROOT_FOLDER / "additional_data" / "proj" /"X_neg.npy", self._train.non_opens)
 
         logger.info("Autoencoder fitted")
+
+    def _save_autoencoder(self, folder: Path) -> None:
+        # Keep the full module format used by the interpretability notebooks.
+        torch.save(self.autoencoder, folder / "autoencoder.pt")
+        with (folder / "autoencoder_args.json").open("w", encoding="utf-8") as f:
+            json.dump(self._autoencoder_args, f, indent=4)
+        if self._negative_autoencoder is not None:
+            torch.save(self._negative_autoencoder, folder / "negative_autoencoder.pt")
 
     def predict(self, data: AutoencoderDataset) -> list[ContextualBanditMetrics]:
         all_metrics: list[ContextualBanditMetrics] = []

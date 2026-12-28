@@ -31,6 +31,11 @@ parser.add_argument(
 parser.add_argument("--experiment_version", type=str, help="Experiment version")
 parser.add_argument("--model", type=str, default="contextual_bandit", help="Model name")
 parser.add_argument("--n_jobs", type=int, default=8, help="Number of parallel jobs")
+parser.add_argument(
+    "--save_interpretability",
+    action="store_true",
+    help="Save fitted autoencoders and split arguments under each exp_<fold>_<repetition>/interpretability/",
+)
 
 
 def main():
@@ -49,6 +54,7 @@ def main():
         repetitions=repetitions,
         version=experiment_version,
         n_jobs=n_jobs,
+        save_interpretability=args.save_interpretability,
     )
 
 
