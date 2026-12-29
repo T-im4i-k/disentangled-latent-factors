@@ -26,22 +26,21 @@
 }
 
 \begin{abstract}
-  When an email campaign is sent in batches, what do the first opens
-  tell us about whom to contact next? We extend the bandit of
-  \v{Z}id et al.~\cite{zid2025active} with a shallow denoising autoencoder
-  that encodes observed opens jointly. Euler encoding and a linear
-  decoder let us trace changes in each recipient's logit to individual
-  campaign factors. On XCampaign, after contacting 5\% of eligible
-  recipients, the model reaches 50.5\% of eventual openers, compared
-  with 46.6\% for a linearized ablation and 35.9\% for the original
-  bandit. We then examine how the first opens change the autoencoder's
-  ranking of the remaining recipients. Across ten test campaigns, the
-  opening rate among its top choices rises from 49.1\% without feedback
-  to 57.8\% with observed opens. Randomly reassigning the same number
-  of opens within the first batch gives 53.2\%. For each recipient
-  entering the top group, we decompose the change in logit into 18
-  terms. The three largest in magnitude account for 62.5\% of the
-  sum of absolute values on average.
+  Active recipient selection aims to reach as many eventual openers as
+  possible within the sending budget of an email campaign. We extend the
+  shallow autoencoder-based Thompson Sampling bandit of \v{Z}id et
+  al.~\cite{zid2025active} with a Shallow Euler Autoencoder. The
+  proposed model jointly encodes the observed opens and places each
+  latent factor on a learned circular arc. Its linear decoder gives
+  every factor an explicit contribution to each recipient's logit,
+  allowing us to trace how new opens revise recipient scores. We
+  evaluate our approach against several baselines on XCampaign, where
+  it outperforms the original bandit of \v{Z}id et al.\ across a range
+  of sending budgets. We further utilize the structure of the Euler
+  autoencoder to study how it ranks recipients: we vary the observed
+  opens for a fixed initial audience, traverse individual factors,
+  measure the overlap between factors, and examine recipient
+  neighborhoods in the decoder.
 \end{abstract}
 
 \keywords{Email Outreach, Cold-Start Recommendation, Multi-Armed Bandits,
@@ -192,33 +191,34 @@ term~\cite{russo2018tutorial,zid2025active}.
 
 \begin{figure*}[t]
   \centering
-  \begin{minipage}[t]{0.397\textwidth}
+  \begin{minipage}[t]{0.35\textwidth}
     \centering
     \textbf{(a) Full sending range}\par\smallskip
     \includegraphics[width=\linewidth]{shallow_recall.pdf}
   \end{minipage}\hfill
-  \begin{minipage}[t]{0.59\textwidth}
+  \begin{minipage}[t]{0.64\textwidth}
     \centering
     \textbf{(b) Recall metrics}\par\smallskip
-    \small
-    \setlength{\tabcolsep}{3.5pt}
+    \footnotesize
+    \setlength{\tabcolsep}{2.5pt}
     \renewcommand{\arraystretch}{1.46}
-    \begin{tabular}{@{}lccc@{}}
+    \begin{tabular}{@{}lcccc@{}}
       \toprule
-      Metric & SAE & Linearized & Euler \\
+      Metric & Hist. rate & SAE & Linearized & Euler \\
       \midrule
-      Recall-AUC & $0.8914 \pm 0.0118$ & $0.9102 \pm 0.0109$ & $0.9132 \pm 0.0107$ \\
-      Recall@5\%  & $0.3588 \pm 0.0782$ & $0.4657 \pm 0.0563$ & $0.5051 \pm 0.0447$ \\
-      Recall@15\% & $0.8185 \pm 0.0242$ & $0.8595 \pm 0.0261$ & $0.8623 \pm 0.0266$ \\
-      Recall@25\% & $0.9236 \pm 0.0125$ & $0.9381 \pm 0.0153$ & $0.9387 \pm 0.0159$ \\
-      Recall@35\% & $0.9593 \pm 0.0116$ & $0.9621 \pm 0.0111$ & $0.9617 \pm 0.0111$ \\
-      Recall@50\% & $0.9745 \pm 0.0080$ & $0.9748 \pm 0.0079$ & $0.9746 \pm 0.0080$ \\
-      Recall@75\% & $0.9879 \pm 0.0043$ & $0.9886 \pm 0.0038$ & $0.9885 \pm 0.0039$ \\
+      Recall-AUC & $0.8590 \pm 0.0115$ & $0.8914 \pm 0.0118$ & $0.9102 \pm 0.0109$ & $0.9132 \pm 0.0107$ \\
+      Recall@5\% & $0.3645 \pm 0.0237$ & $0.3588 \pm 0.0782$ & $0.4657 \pm 0.0563$ & $0.5051 \pm 0.0447$ \\
+      Recall@15\% & $0.6976 \pm 0.0277$ & $0.8185 \pm 0.0242$ & $0.8595 \pm 0.0261$ & $0.8623 \pm 0.0266$ \\
+      Recall@25\% & $0.8302 \pm 0.0230$ & $0.9236 \pm 0.0125$ & $0.9381 \pm 0.0153$ & $0.9387 \pm 0.0159$ \\
+      Recall@35\% & $0.8957 \pm 0.0175$ & $0.9593 \pm 0.0116$ & $0.9621 \pm 0.0111$ & $0.9617 \pm 0.0111$ \\
+      Recall@50\% & $0.9448 \pm 0.0091$ & $0.9745 \pm 0.0080$ & $0.9748 \pm 0.0079$ & $0.9746 \pm 0.0080$ \\
+      Recall@75\% & $0.9826 \pm 0.0038$ & $0.9879 \pm 0.0043$ & $0.9886 \pm 0.0038$ & $0.9885 \pm 0.0039$ \\
       \bottomrule
     \end{tabular}
   \end{minipage}
   \caption{Recall across 100 simulations per method. (a) Mean recall
-  by fraction of eligible recipients contacted. (b) Mean and standard
+  by fraction of eligible recipients contacted, with the expected recall
+  for uniform random selection shown as a diagonal. (b) Mean and standard
   deviation of Recall-AUC and recall at selected sending fractions.
   The linearized model replaces $(\cos\theta_k,\sin\theta_k)$ with
   $(1,\theta_k)$.}
@@ -363,6 +363,14 @@ those in the same batch by their Thompson draws. Recall is
 the fraction of eventual openers reached. Recall-AUC integrates
 recall over the full range of sending fractions.
 
+We evaluate two fixed sending orders on the same eligible recipients.
+The historical-rate policy ranks by each recipient's opens divided by
+sends across preceding campaigns. We break equal rates uniformly at
+random in each repetition. The random policy draws a uniform permutation
+of the eligible recipients. After $k$ of $n$ recipients have been
+contacted, each eventual opener has inclusion probability $k/n$, giving
+expected recall $k/n$ and expected Recall-AUC $0.5$.
+
 % Place the traversal figure alongside the start of the analysis.
 \begin{figure*}[t]
   \centering
@@ -414,6 +422,13 @@ The advantage of Euler encoding over its linear approximation falls
 from 3.94 percentage points at 5\% sent to 0.28 points at 15\%.
 At 35\%, 50\% and 75\% the linearized model leads by less than
 0.05 points.
+
+Historical open rate alone reaches 36.45\% of openers at 5\% sent,
+slightly above the SAE's 35.88\%. At 15\% sent, the SAE reaches
+81.85\% and historical rate reaches 69.76\%. Relative to historical
+rate, the Euler policy gains 14.07 percentage points at 5\% sent and
+16.48 points at 15\%. The sampled random orders yield a mean Recall-AUC
+of $0.5006 \pm 0.0037$ (standard deviation across runs).
 
 Across the full curve, mean Recall-AUC rises from 0.8914 for the SAE
 to 0.9102 for the linearized model and 0.9132 for the Euler model.
