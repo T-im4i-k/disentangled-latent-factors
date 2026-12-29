@@ -36,11 +36,10 @@
   allowing us to trace how new opens revise recipient scores. We
   evaluate our approach against several baselines on XCampaign, where
   it outperforms the original bandit of \v{Z}id et al.\ across a range
-  of sending budgets. We further utilize the structure of the Euler
-  autoencoder to study how it ranks recipients: we vary the observed
-  opens for a fixed initial audience, traverse individual factors,
-  measure the overlap between factors, and examine recipient
-  neighborhoods in the decoder.
+  of sending budgets. To study how the Euler autoencoder ranks
+  recipients, we vary the observed opens for a fixed initial audience,
+  traverse individual factors, measure the overlap between factors, and
+  examine recipient neighborhoods in the decoder.
 \end{abstract}
 
 \keywords{Email Outreach, Cold-Start Recommendation, Multi-Armed Bandits,
@@ -52,30 +51,36 @@ Euler Encoding, Autoencoders, Interpretability}
 
 Email outreach remains an important marketing channel, yet contacting all
 recipients with every campaign is costly, and irrelevant messages can damage
-the sender's reputation~\cite{zid2025active}. Selecting the recipients most
-likely to open a message is a cold-start problem because a new campaign has
-no interactions of its own. Sending in batches lets early opens guide later
-selections within the budget and deadline.
+the sender's reputation~\cite{zid2025active}. Recipient selection is a
+cold-start problem because a new campaign has no opens of its own. Sending
+in batches lets early opens guide later selections within the budget and
+deadline.
 
 Interactive collaborative filtering treats recommendation and feedback
 collection as parts of the same process. Zhao et al.~\cite{zhao2013interactive}
 combine probabilistic matrix factorization with bandit policies to recommend
-items to users while learning their preferences. In email outreach the
-direction is reversed. The campaign is the new item, and the decision is
-which users should receive it. \v{Z}id et al.~\cite{zid2025active} address
-this problem with a Thompson Sampling bandit whose scores come from a
-shallow autoencoder trained on historical opens. Their method weighs how
-likely a recipient is to open and how informative that open would be for
-later selections. The model updates those scores without retraining, and
-their study introduces XCampaign, a dataset of nearly 15 million
-recipient--message interactions for evaluating this setting.
+items to users while learning their preferences. Kawale et
+al.~\cite{kawale2015efficient} combine Thompson Sampling with online
+Bayesian matrix factorization. Wang et al.~\cite{wang2017factorization}
+update latent factors as feedback arrives and select items using upper
+confidence bounds.
+
+In email outreach the direction is reversed. The campaign is the new item, and the decision is
+which users should receive it. \v{Z}id et al.~\cite{zid2025active} address this problem with a Thompson
+Sampling bandit whose scores come from a shallow autoencoder trained on historical opens.
+The bandit weighs how likely a recipient is to open and how informative
+that open would be for later selections. The model averages signals from individual opens to update
+recipient scores without retraining the autoencoder. The study also
+introduces XCampaign, a dataset of nearly 15 million recipient--message
+interactions.
 
 The original autoencoder belongs to a line of collaborative filtering
 models that use simple linear reconstructions to learn relationships
 between entities that appear together in interaction
-histories~\cite{steck2019embarrassingly}. In the email bandit, those
-relationships explain how an open by one recipient informs the score of
-another. Consider two campaigns sent to the same initial audience.
+histories~\cite{steck2019embarrassingly}. It learns which
+recipients tend to open the same historical campaigns, so an open by one
+recipient can inform the scores of others.
+Consider two campaigns sent to the same initial audience.
 Even if the same number of recipients open each message, the sender
 may want to contact different people next. How much does it matter
 who opened, and how can we explain the resulting changes in the
@@ -108,22 +113,31 @@ user--item graph. Dervishaj et al.~\cite{dervishaj2025are} find a link
 between disentanglement and representation interpretability in recommender
 systems, with a less consistent link to recommendation effectiveness.
 
-We take an architectural approach based on the deterministic autoencoder
-of Cha and Thiyagalingam~\cite{cha2023orthogonality}. Euler encoding assigns
-each coordinate its own cosine--sine pair. Combined with a linear decoder,
-this gives each factor an explicit contribution to a recipient's logit.
-Whether the learned factors vary independently or describe distinct
-campaign properties remains an empirical question~\cite{locatello2019challenging}.
+We extend the bandit of \v{Z}id et al.\ with a Shallow Euler Autoencoder
+inspired by the deterministic model of Cha and
+Thiyagalingam~\cite{cha2023orthogonality}. Before each batch, a single
+encoder layer combines the opens observed so far. Euler encoding
+represents each factor's position on a learned circular arc as a
+cosine--sine pair (Figure~\ref{fig:arch}). The linear decoder adds the
+contributions from these pairs, so we can trace changes in a recipient's
+logit even when several factors move together. Whether these factors
+vary independently or describe distinct campaign properties remains an
+empirical question~\cite{locatello2019challenging}.
 
-We extend the bandit of \v{Z}id et al. with a shallow Euler autoencoder
-that updates its campaign representation as opens arrive. We first
-compare recall across sending budgets, including a version that
-replaces each circular arc with a straight line. We then hold the
-initial audience fixed and vary which opens the model observes.
-For recipients who move into the top ranks, we trace the changes in
-their scores to individual factors. Finally, we examine how much
-these factors share and whether recipients with similar decoder
-weights tend to open the same campaign.
+On XCampaign, we compare recall across sending budgets to see where
+the Euler bandit improves on the original bandit. To assess the
+contribution of the circular arcs, we also compare with a linearized
+model that encodes opens jointly and replaces each arc with a straight
+line. We then hold the first batch fixed and compare recipient rankings
+with and without the observed opens to measure the value of early
+feedback. By randomly reassigning the same number of opens within that
+batch, we test whether knowing who opened helps rank eventual openers
+higher. We trace the logit changes of recipients who enter the top ranks
+to individual factors, then vary one factor at a time to see which
+recipients respond most strongly and how much those groups overlap.
+Finally, we examine whether recipients with similar decoder weights tend
+to open the same campaign, even among recipients with comparable
+historical open rates.
 
 \section{The SAE-Based Bandit}\label{sec:baseline}
 
