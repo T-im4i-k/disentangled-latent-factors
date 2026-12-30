@@ -10,6 +10,7 @@
 \setcopyright{none}
 \settopmatter{printacmref=false}
 \setcounter{dbltopnumber}{1}
+\newlength{\decoderpanelheight}
 \renewcommand\footnotetextcopyrightpermission[1]{}
 \acmConference[NIE-PML]{NIE-PML Semestral Project}{2026}{Prague, Czech Republic}
 
@@ -205,37 +206,10 @@ term~\cite{russo2018tutorial,zid2025active}.
 
 \begin{figure*}[t]
   \centering
-  \begin{minipage}[t]{0.42\textwidth}
-    \centering
-    \textbf{(a) Full sending range}\par\smallskip
-    \includegraphics[width=\linewidth]{shallow_recall.pdf}
-  \end{minipage}\hfill
-  \begin{minipage}[t]{0.57\textwidth}
-    \centering
-    \textbf{(b) Recall metrics}\par\smallskip
-    \normalsize
-    \setlength{\tabcolsep}{1.6pt}
-    \medmuskip=2mu
-    \renewcommand{\arraystretch}{1.46}
-    \begin{tabular}{@{}lcccc@{}}
-      \toprule
-      Metric & Hist. rate & SAE & Linearized & Euler \\
-      \midrule
-      Recall-AUC & $85.90 \pm 1.15$ & $89.14 \pm 1.18$ & $91.02 \pm 1.09$ & $91.32 \pm 1.07$ \\
-      Recall@5\% & $36.45 \pm 2.37$ & $35.88 \pm 7.82$ & $46.57 \pm 5.63$ & $50.51 \pm 4.47$ \\
-      Recall@15\% & $69.76 \pm 2.77$ & $81.85 \pm 2.42$ & $85.95 \pm 2.61$ & $86.23 \pm 2.66$ \\
-      Recall@25\% & $83.02 \pm 2.30$ & $92.36 \pm 1.25$ & $93.81 \pm 1.53$ & $93.87 \pm 1.59$ \\
-      Recall@35\% & $89.57 \pm 1.75$ & $95.93 \pm 1.16$ & $96.21 \pm 1.11$ & $96.17 \pm 1.11$ \\
-      Recall@50\% & $94.48 \pm 0.91$ & $97.45 \pm 0.80$ & $97.48 \pm 0.79$ & $97.46 \pm 0.80$ \\
-      Recall@75\% & $98.26 \pm 0.38$ & $98.79 \pm 0.43$ & $98.86 \pm 0.38$ & $98.85 \pm 0.39$ \\
-      \bottomrule
-    \end{tabular}
-  \end{minipage}
-  \caption{Recall across 100 simulations per method. (a) Mean recall
-  by fraction of eligible recipients contacted, with the expected recall
-  for uniform random selection shown as a diagonal. (b) Mean and standard
-  deviation of Recall-AUC and recall at selected sending fractions,
-  both expressed as percentages.}
+  \includegraphics[width=\textwidth]{shallow_recall.pdf}
+  \caption{Mean recall across 100 simulations per method by fraction
+  of eligible recipients contacted. The dashed diagonal shows the
+  expected recall for uniform random selection.}
   \Description{The shallow Euler model reaches more eventual openers
   than either the linearized model or the SAE at small sending
   fractions. The curves converge as more recipients are contacted.}
@@ -313,6 +287,25 @@ $g_{jk}$ for the $k$th sinusoid in Eq.~\eqref{eq:decoder}, we obtain
   \label{eq:decomposition}
 \end{equation}
 
+\begin{table*}[t]
+  \caption{Mean and standard deviation of Recall-AUC and recall at selected
+  sending fractions across 100 simulations per method.}
+  \label{tab:recall}
+  \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lcccc@{}}
+    \toprule
+    Metric & Historical rate & SAE & Linearized & Euler \\
+    \midrule
+    Recall-AUC & $0.8590 \pm 0.0115$ & $0.8914 \pm 0.0118$ & $0.9102 \pm 0.0109$ & $0.9132 \pm 0.0107$ \\
+    Recall@5\% & $0.3645 \pm 0.0237$ & $0.3588 \pm 0.0782$ & $0.4657 \pm 0.0563$ & $0.5051 \pm 0.0447$ \\
+    Recall@15\% & $0.6976 \pm 0.0277$ & $0.8185 \pm 0.0242$ & $0.8595 \pm 0.0261$ & $0.8623 \pm 0.0266$ \\
+    Recall@25\% & $0.8302 \pm 0.0230$ & $0.9236 \pm 0.0125$ & $0.9381 \pm 0.0153$ & $0.9387 \pm 0.0159$ \\
+    Recall@35\% & $0.8957 \pm 0.0175$ & $0.9593 \pm 0.0116$ & $0.9621 \pm 0.0111$ & $0.9617 \pm 0.0111$ \\
+    Recall@50\% & $0.9448 \pm 0.0091$ & $0.9745 \pm 0.0080$ & $0.9748 \pm 0.0079$ & $0.9746 \pm 0.0080$ \\
+    Recall@75\% & $0.9826 \pm 0.0038$ & $0.9879 \pm 0.0043$ & $0.9886 \pm 0.0038$ & $0.9885 \pm 0.0039$ \\
+    \bottomrule
+  \end{tabular*}
+\end{table*}
+
 \subsection{Denoising training}
 
 At the same latent width, the Euler decoder learns twice as many input
@@ -322,22 +315,6 @@ feedback available during a campaign~\cite{vincent2008denoising}. Each
 time we present a historical template, we mask a random subset of its
 opens and train the model to reconstruct the full open vector. Dropout
 on the Euler features provides additional regularization.
-
-\begin{figure*}[t]
-  \centering
-  \includegraphics[width=0.98\textwidth]{shallow_feedback.pdf}
-  \caption{Early feedback on the ten test campaigns. (a) Cumulative
-  recall of the Euler bandit minus that of the linearized bandit
-  after each batch. Thin lines show campaign means over ten repetitions
-  and the thick line shows their average. (b) Precision among the
-  remaining recipients ranked highest by the Euler autoencoder, taking
-  one batch per ranking. We compare an empty input, randomly reassigned
-  opens and the observed opens two hours after the first send.}
-  \Description{The mean recall gap peaks at batch six. In all ten
-  campaigns, observed opens give higher mean precision than either
-  empty or randomized feedback.}
-  \label{fig:feedback}
-\end{figure*}
 
 \subsection{Using the representation to select recipients}
 
@@ -384,7 +361,77 @@ over all sending fractions with the trapezoidal rule. We use validation
 Recall-AUC to select the Euler configuration, which has 18 factors,
 $\alpha=0.1$ and $G=2{,}000$.
 
-% Place the traversal figure alongside the start of the analysis.
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.98\textwidth]{shallow_feedback.pdf}
+  \caption{Early feedback on the ten test campaigns. (a) Cumulative
+  recall of the Euler bandit minus that of the linearized bandit
+  after each batch. Thin lines show campaign means over ten repetitions
+  and the thick line shows their average. (b) Precision among the
+  remaining recipients ranked highest by the Euler autoencoder, taking
+  one batch per ranking. We compare an empty input, randomly reassigned
+  opens and the observed opens two hours after the first send.}
+  \Description{The mean recall gap peaks at batch six. In all ten
+  campaigns, observed opens give higher mean precision than either
+  empty or randomized feedback.}
+  \label{fig:feedback}
+\end{figure*}
+
+\subsection{Baselines}
+
+Two fixed rankings provide reference points. Uniform random selection
+has expected recall equal to the fraction of the audience contacted.
+The historical-rate baseline ranks recipients by their open rate over
+preceding campaigns and breaks ties at random. Its ranking stays fixed
+as new opens arrive.
+
+We compare the Euler bandit with two adaptive baselines. The original
+SAE bandit of \v{Z}id et al.~\cite{zid2025active} averages the signals
+from individual opens (Section~\ref{sec:baseline}). The linearized
+ablation retains the Euler model's joint encoding of opens and isolates
+the contribution of the circular arcs. We replace each cosine--sine
+pair in Eq.~\eqref{eq:euler} with its first-order approximation about
+zero, $(1,\theta_k)$. Each factor still supplies two decoder inputs,
+but its contribution to a recipient's logit is now affine in the angle.
+We train this model from scratch with the settings selected for the
+Euler model and use the same feedback and sampling rules.
+
+\subsection{Recall across sending budgets}
+
+The largest differences appear when the sender can contact only a small
+fraction of the audience (Figure~\ref{fig:recall}). At 5\% sent, the
+Euler bandit reaches 50.5\% of eventual openers, compared with 46.6\%
+for the linearized model and 35.9\% for the original SAE. Historical
+open rate alone performs about as well as the SAE at this budget. By
+15\% sent, all three bandits outperform the historical ranking, and
+the Euler and linearized models differ by less than one percentage
+point. Their recall remains close as the budget increases.
+
+Across the full curve, mean Recall-AUC rises from 0.8914 for the SAE to
+0.9102 for the linearized model and 0.9132 for the Euler model
+(Table~\ref{tab:recall}). The linearized model thus accounts for much
+of the improvement over the SAE. The smaller gain from using the arcs
+appears on every test campaign when we average Recall-AUC over its ten
+repetitions.
+
+The batch sequence shows when the early advantage develops
+(Figure~\ref{fig:feedback}a). The Euler bandit already leads the
+linearized bandit in the first batch, before either has observed an
+open. Their mean recall gap peaks at about four percentage points after
+six batches and then narrows. Because each policy chooses its own
+first batch, the two can observe different opens from the outset.
+To examine what those opens contribute to the next ranking, we now
+hold the initial audience fixed.
+
+\section{How Early Opens Change Recommendations}\label{sec:feedback}
+
+What do the first opens tell us about the remaining audience? In each
+Euler simulation, we return to the point just before the second batch
+and rank the remaining recipients by the reconstruction score $f_j$
+alone. We measure precision among the top-ranked recipients, taking
+as many as the bandit could contact in one batch. We average the ten
+repetitions within each campaign.
+
 \begin{figure*}[t]
   \centering
   \includegraphics[width=0.98\textwidth]{shallow_latent_traversal.pdf}
@@ -403,111 +450,19 @@ $\alpha=0.1$ and $G=2{,}000$.
   \label{fig:traversal}
 \end{figure*}
 
-\subsection{Linearized ablation}
-
-We select the Euler model by validation Recall-AUC from 128 sampled
-configurations. The selected model has $d=18$, $\alpha=0.1$ and
-$G=2{,}000$. We initialize each stretch to $0.01\pi$ and each offset
-to zero. We train for 60 epochs with AdamW, a batch size of 16 and
-weight decay of 0.001. The learning rate starts at 0.025 and decays
-by 3\% after each epoch.
-
-Cha and Thiyagalingam~\cite{cha2023orthogonality} study the effect
-of removing Euler encoding on disentanglement. Here we ask whether
-the circular arcs help retrieve openers. We replace the Euler pair
-in Eq.~\eqref{eq:euler} with its first-order approximation about zero,
-$(1,\theta_k)$. We train this model from scratch with the same
-masking, dropout and joint feedback rule. Both decoders have
-36 inputs. At inference the constant terms can be
-absorbed into the bias, leaving each factor's contribution affine in
-its angle. We keep the settings selected for the Euler model fixed
-throughout this comparison.
-
-\subsection{Recall across sending budgets}
-
-We use the earlier SAE runs as a reference. That model used 16 factors,
-layer normalization and $G=10{,}000$. Its mean recall closely matches
-the published results at 25\%, 50\% and 75\% sent~\cite{zid2025active}. The largest differences
-appear at smaller budgets (Figure~\ref{fig:recall}). After contacting
-5\% of eligible recipients, the SAE reaches 35.9\% of eventual openers,
-the linearized model reaches 46.6\% and the Euler model reaches 50.5\%.
-The advantage of Euler encoding over its linear approximation falls
-from 3.94 percentage points at 5\% sent to 0.28 points at 15\%.
-At 35\%, 50\% and 75\% the linearized model leads by less than
-0.05 points.
-
-Historical open rate alone reaches 36.45\% of openers at 5\% sent,
-slightly above the SAE's 35.88\%. At 15\% sent, the SAE reaches
-81.85\% and historical rate reaches 69.76\%. Relative to historical
-rate, the Euler policy gains 14.07 percentage points at 5\% sent and
-16.48 points at 15\%. The sampled random orders yield a mean Recall-AUC
-of $0.5006 \pm 0.0037$ (standard deviation across runs).
-
-Across the full curve, mean Recall-AUC rises from 0.8914 for the SAE
-to 0.9102 for the linearized model and 0.9132 for the Euler model.
-Averaging the ten repetitions separately for each test template,
-we find that the Euler model improves on the linearized model
-in all ten cases.
-The gains range from 0.0006 to 0.0048 in Recall-AUC.
-
-\subsection{When does the recall gap appear?}
-
-Before either bandit has seen an open, the Euler model reaches
-11.61\% of eventual openers in the first batch and the linearized
-model reaches 10.88\%. The gap grows from 0.73 percentage points
-to 4.08 after six batches, then falls to 1.40 after twelve
-(Figure~\ref{fig:feedback}a). Each bandit chooses its own initial
-audience, so the two models can receive different feedback from
-the outset. To study what the first opens tell us, we next hold
-the audience fixed.
-
-\section{How Early Opens Change Recommendations}\label{sec:feedback}
-
-For each of the 100 Euler simulations, we return to the point just
-before the second batch. We remove the first batch from consideration
-and ask which of the remaining recipients the autoencoder would
-rank highest. We rank by the reconstruction score $f_j$ alone,
-setting aside the historical term and the Thompson draws in the
-bandit. We take as many recipients as there were in the first
-batch and measure precision, the fraction who eventually opened
-the campaign. Throughout the analysis we average the ten repetitions
-of each test campaign before comparing campaigns.
-
-\begin{figure*}[t]
-  \centering
-  \includegraphics[width=0.98\textwidth]{shallow_factor_overlap.pdf}
-  \caption{Two views of relationships among the learned factors.
-  (a) Spearman rank correlation of normalized coordinates across training
-  templates. (b) The fraction of recipients shared by two factors'
-  top 1\% groups, ranked by logit swing over the observed arcs.
-  The diagonal in (b) is masked.}
-  \Description{Among distinct factors, the strongest rank correlation
-  occurs between factors 12 and 16. Factors 6 and 7 share the most
-  recipients in their top groups. Most pairs share few recipients.}
-  \label{fig:factor-overlap}
-\end{figure*}
-
 \subsection{Does it matter who opened?}
 
-We compare three inputs to the same fitted autoencoder. The empty
-vector gives the ranking before any opens are observed. The second
-input records the opens observed in the first two hours. For the
-third, we assign the same number of opens uniformly at random
-without replacement among recipients of the first batch. We
-average precision over ten such assignments per simulation.
-This preserves both the size of the response and the audience
-chosen by the bandit.
+We compare the ranking from an empty vector with the ranking from
+opens observed two hours after the first send. For a third ranking,
+we reassign the same number of opens uniformly among first-batch
+recipients without replacement. We
+average precision over ten such assignments per simulation. The audience and response count are thus identical
+for the observed and reassigned opens.
 
-Mean precision rises from 49.1\% with the empty vector to 53.2\%
-with randomly assigned opens and 57.8\% with observed opens.
-The identities of the early openers thus carry information about
-who else will open. The advantage over random assignment ranges
-from 2.6 to 7.5 percentage points across the ten campaigns
+Mean precision rises from 49.1\% with an empty vector to 53.2\% with
+reassigned opens and 57.8\% with observed opens. Knowing the identities of early openers
+improves precision over random reassignment in all ten campaigns
 (Figure~\ref{fig:feedback}b).
-
-% TODO: When the linearized checkpoints are available, compare changes
-% in precision for both models on identical first batches, feedback
-% vectors and remaining recipients. Repeat with each policy's first batch.
 
 \subsection{Whose scores change?}
 
@@ -517,41 +472,23 @@ entering the group, 56.9\% eventually open the campaign, compared
 with 37.6\% among those leaving it. The opening rate is higher
 among entrants on all ten campaigns.
 
-Which factors contribute most to these changes? For each entrant
-$j$, let $\Delta g_{jk}$ denote the change in the contribution of
-factor $k$ in Eq.~\eqref{eq:decomposition} and let $K_j$ contain
-the three factors with the largest absolute changes. We compute
-\begin{equation}
-  C_j = \frac{\sum_{k\in K_j}|\Delta g_{jk}|}
-             {\sum_{k=1}^d |\Delta g_{jk}|}.
-  \label{eq:concentration}
-\end{equation}
-Taking absolute values keeps opposing contributions from cancelling.
-Averaging first over entrants in each simulation, we find that
-three of the 18 factors account for 62.5\% of the total absolute
-change, with campaign means from 59.5\% to 64.9\%. The three
-factors can differ from one recipient to another.
+For each entrant, we use Eq.~\eqref{eq:decomposition} to identify
+the three factors with the largest absolute changes in logit
+contribution. Together they account for an average of 62.5\% of the
+total absolute change across all 18 factors. Using absolute values
+keeps opposing contributions from cancelling. The leading factors
+can differ across recipients.
 
-\subsection{The first update in one campaign}
-
-We use the first repetition of the first test campaign for all
-individual examples. This fit uses 149 historical templates and
-130,802 recipients. We number factors and training templates from
-zero. Of the 817 recipients in the first batch, 303 have opened
-by hour two. Encoding these opens brings 359 new recipients into
-the top 817 among those still eligible.
-
-Factor~15 makes the largest mean absolute contribution among
-these entrants (0.35 logit units). Its angle falls from $32.3^\circ$ to $-19.7^\circ$,
+We illustrate one update with the first repetition of the first test
+campaign, the fit used for the examples below. Two hours after the
+first send, 303 opens bring 359 new recipients into the top 817.
+Factor~15 makes the largest mean absolute contribution among entrants.
+Its angle falls from $32.3^\circ$ to $-19.7^\circ$,
 and it is among the three largest contributors for 68.5\% of
-entrants. Factor~9 moves only from $49.9^\circ$ to $58.0^\circ$
-and appears among the top three for 5.3\%. To see whether
-factor~9 generally has little effect, we compare this movement
-with the range of angles observed in historical campaigns.
+entrants. Factor~9 moves only eight degrees and appears among the top three for 5.3\%.
+Its behavior across historical campaigns helps
+explain why one update gives an incomplete picture of a factor.
 
-\section{Structure of the Learned Representation}\label{sec:interpretation}
-
-\newlength{\decoderpanelheight}
 \begin{figure*}[t]
   \centering
   \setlength{\decoderpanelheight}{0.39\textwidth}
@@ -579,56 +516,44 @@ with the range of angles observed in historical campaigns.
   \label{fig:decoder-weights}
 \end{figure*}
 
+\section{Structure of the Learned Representation}\label{sec:interpretation}
+
 \subsection{Learned angular spans}
 
-For each factor we measure the angular span between the 5th and
-95th percentiles of its normalized coordinate across training
-templates. This gives the part of its learned range $|\gamma_k|$
-typically used by campaigns. We summarize spans within each fit,
-since factor indices need not correspond across fits.
-The median span over the 18 factors averages $111^\circ$, with
-campaign means from $106^\circ$ to $119^\circ$. The shortest
-and longest spans in each fit average $22^\circ$ and $190^\circ$,
-respectively.
+A learned arc describes the angles available to a factor. To measure
+how much of it campaigns typically use, we take the span between the
+5th and 95th percentiles of the factor's activation across training
+templates and express it in degrees. We summarize spans within each
+fit because factor indices may not correspond across fits. The median observed
+span across factors averages $111^\circ$.
 
-In the first fit, factor~9 uses nearly all of its $134.5^\circ$
-arc, running from $-55^\circ$ to $79^\circ$ as its normalized
-activation increases (Figure~\ref{fig:traversal}a). Factor~3
-uses about $10^\circ$ of its available $19^\circ$.
-Over their respective observed ranges, the median peak-to-peak
-change in a recipient's logit is 0.91 for factor~9 and 0.02 for
-factor~3. The effect also depends on the decoder weights, since
-the same angular movement can land on a steep or a nearly flat
-part of a recipient's sinusoid.
+In the example fit, factor~9 uses nearly all of its $134.5^\circ$ arc,
+whereas factor~3 spans only about $10^\circ$
+(Figure~\ref{fig:traversal}a). The median peak-to-peak change in
+recipient logit over these spans is 0.91 for factor~9 and 0.02 for
+factor~3. For a given span, the response depends on the amplitude and phase
+that the decoder weights assign to each recipient's sinusoid.
 
 \subsection{Latent traversals and campaign feedback}
 
 To see which recipients respond to an individual factor, we vary its
 angle over the range observed in training and fix the other angles at
-a real campaign's encoding. We evaluate 101 equally spaced
-points on each observed arc. Although it moved little
-in the first update, factor~9 has the largest 95th-percentile
-logit swing across recipients in this fit (2.47). Even among
-the recipients with the strongest responses, logits move in
-different directions (Figure~\ref{fig:traversal}b).
-Within the top 1\% by logit swing, 133 recipients score higher at the
-high end of the sweep and 1,175 score higher at the low end.
+a real campaign's encoding. We traverse each factor over its observed arc while holding the other
+angles at a training campaign's encoding. For each recipient, we
+measure the logit swing from minimum to maximum along the arc.
+Although factor~9 moved little in the first update, it has the largest
+95th-percentile swing across recipients in this fit.
 
+Even within the top 1\% by swing, recipients respond in opposite
+directions (Figure~\ref{fig:traversal}b). 133 recipients score higher at the
+high end of the sweep and 1,175 score higher at the low end.
 Both groups were historically engaged. Their median open rates per
 recorded send were 67.0\% and 52.5\%, respectively, compared with
-3.6\% for the other recipients. Factor~9 therefore distinguishes two
-groups within the historically responsive audience. The decoder's
-additivity makes the change in logit between two angles independent of
-the fixed coordinates. The change in reconstructed open score can
-still vary across campaigns, because the sigmoid depends on the
-starting logit. Figure~\ref{fig:traversal}c shows this response for a
-training campaign whose original encoding lies near the high end of
-the arc. Moving to the low end gives a median change in open
-score of about $-44$ percentage points in the first group and only
-$+2$ points in the second.
+3.6\% for the other recipients. Factor~9 thus distinguishes groups within an already
+responsive audience. The change in logit depends only on the angle
+being varied, while the change in open score also depends on the
+campaign's starting logit (Figure~\ref{fig:traversal}c).
 
-% Checkpoint and send stages correspond to shallow_disentangling_grid/exp_1_0.
-% The saved dataset split seed is 2827926759.
 A traversal changes one coordinate deliberately. In a campaign,
 several coordinates can move together as opens arrive. We therefore
 follow the same two groups between the first two feedback states
@@ -646,29 +571,20 @@ also contribute to the eventual selection.
 
 \subsection{How much do factors share?}
 
-The decoder separates factor contributions to the logit, but
-several factors may describe the same campaigns or affect the
-same recipients. To examine the first possibility, we compute
-Spearman rank correlations between normalized coordinates across
-training templates. For the second, we take the 1\% of recipients
-with the largest logit swing for each factor and measure the
-fraction shared by each pair of groups.
+Factors may vary together across campaigns or affect the same
+recipients. We measure the first relationship by the Spearman
+correlation between normalized coordinates across training templates.
+For the second, we take each factor's top 1\% of recipients by logit
+swing and measure the fraction shared with each other factor's group.
 
-Across the 153 pairs in each fit, the median absolute correlation
-averages 0.20 and the maximum averages 0.68. The corresponding
-figures for recipient overlap are 1.6\% and 30.4\%. Two groups
-of this size drawn independently and uniformly would share 1\%
-of their members on average. Most pairs thus have few recipients
-in common, but for some pairs the overlap is substantial.
-
-The strongest relationships need not occur in the same pairs.
-In the first fit, factors~12 and~16 have the strongest rank
-correlation (0.68), while factors~6 and~7 share the most
-recipients (44.1\%, Figure~\ref{fig:factor-overlap}).
-Layer MinMax couples coordinates within each template, so a
-traversal can visit combinations of angles rarely observed in
-campaigns. These comparisons describe specialization within a
-fit and cannot establish independence of the underlying factors.
+Across the 153 pairs in each fits, the median absolute correlation between factors averages
+0.20 and the maximum averages 0.68. Median recipient overlap averages 1.6\%, close to the 1\%
+expected for two independently sampled groups. The largest overlap in each fit, however, averages 30.4\%.
+The strongest relationships may not neccessarily occur in the same pairs. In the example fit, factors~12 and~16 are most strongly correlated,
+while factors~6 and~7 have the greatest recipient overlap. Layer MinMax couples
+coordinates within a template, and a traversal can visit combinations
+rarely observed in campaigns. These comparisons show a partial specialization within a
+fit, but cannot establish independence of the underlying factors.
 
 \subsection{Recipient neighborhoods in the decoder}
 
@@ -680,21 +596,17 @@ opened the first test campaign (Figure~\ref{fig:decoder-weights}a).
 We check the apparent grouping of openers in the original weight
 space across all ten campaigns.
 
-Frequent openers might have similar weights simply because they
-are active. For each test campaign we therefore divide eligible
-recipients into deciles by historical open rate. For each recipient
-we measure the share of eventual openers among their 20 nearest
-neighbors by Euclidean distance within the same decile. We average
-these shares separately for openers and non-openers, weighting
+Within each test campaign we group recipients by historical open-rate
+decile and find each recipient's 20 nearest neighbors by Euclidean
+distance within that decile. We measure the fraction of neighbors who
+open the campaign, averaging separately for openers and non-openers, weighting
 each decile by its share of all eligible recipients in both
 averages.
 
-Among the neighbors of eventual openers, 13.3\% open the campaign
-on average, compared with 3.8\% among the neighbors of non-openers.
-The difference ranges from 7.1 to 13.2 percentage points across
-campaigns. Recipients with similar responses to the learned factors
-thus tend to open the same campaign even within broad groups of
-historical activity.
+On average, 13.3\% of openers' neighbors open the campaign,
+compared with 3.8\% of non-openers' neighbors. Similar decoder weights
+thus identify recipients who tend to open the same campaign even at
+comparable levels of historical activity.
 
 \subsection{Comparing decoder weight clouds}
 
@@ -718,30 +630,26 @@ traversal. The logit is higher at the high-activation endpoint for
 
 \section{Discussion and Conclusion}
 
-The first recipients to open an email tell us something about
-whom to contact next. On all ten test campaigns, the shallow
-Euler autoencoder identifies more eventual openers among its top
-choices when given the observed opens than when the same number
-of opens is reassigned within the first batch. Its additive
-decoder lets us trace the revisions to individual factors.
-A factor that distinguishes large groups of recipients over its
-historical range may play only a small part in a particular update.
+On XCampaign, the shallow Euler bandit reaches more eventual openers
+than the original SAE at small sending budgets. The linearized model
+recovers much of this gain, and the learned arcs improve Recall-AUC
+further on every test campaign. Some of the Euler advantage is already
+present in the first batch. How much of the remaining advantage comes
+from adapting to feedback is still open.
 
-The Euler bandit improves mean Recall-AUC over the linearized
-model on every test campaign. The gap in recall is largest early
-in the campaign, when only a small fraction of recipients can be
-contacted. Some of the advantage is already present before feedback
-arrives. The comparison of feedback inputs within the Euler model
-therefore leaves open how much of its advantage over the linearized
-model comes from adapting to new opens.
+Within a fixed first batch, knowing who opened helps the Euler model
+identify other eventual openers. Its additive decoder lets us trace
+each revision to the factors that raised or lowered a recipient's
+logit. Traversing the same factors across their historical ranges
+shows that a factor can distinguish groups of active recipients even
+when it contributes little to a particular update.
 
-Our analysis concerns simulated sends for one sender. The observed
-opens let us study how factors distinguish audiences. Establishing
-whether those factors recover independent properties of campaigns
-would require additional campaign information or data with known
+These results concern simulated sends for one sender. They show how
+the learned factors distinguish audiences. Establishing whether the
+factors recover independent campaign properties would require
+additional campaign information or data with known
 factors~\cite{locatello2019challenging,carbonneau2022measuring}.
 
-\balance
 \bibliographystyle{ACM-Reference-Format}
 \bibliography{ivanotym}
 
