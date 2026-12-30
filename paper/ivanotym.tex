@@ -623,25 +623,30 @@ factor~10.
 
 \section{Discussion and Conclusion}
 
-On XCampaign, the shallow Euler bandit reaches more eventual openers
-than the original SAE at small sending budgets. The linearized model
-recovers much of this gain, and the learned arcs improve Recall-AUC
-further on every test campaign. The Euler bandit leads the linearized
-bandit from the first batch, and the recall gap widens over the next
-five batches. How much of that widening comes from adapting to feedback
-remains an open question.
+On XCampaign, the shallow Euler bandit achieves higher recall than the
+original SAE bandit of \v{Z}id et al.~\cite{zid2025active} across a range
+of sending fractions, with the largest gains at small budgets.
+At a 5\% sending budget, recall rises from 35.9\% for the original SAE
+to 50.5\% for the Euler bandit. The linearized model recovers much of
+the overall gain, and the learned arcs further improve Recall-AUC on
+every test campaign.
 
 Within a fixed first batch, knowing who opened helps the Euler model
-identify other eventual openers. Its additive decoder lets us trace
-each revision to the factors that raised or lowered a recipient's
-logit. Traversing the same factors across their historical ranges
-shows that a factor can distinguish groups of active recipients even
-when it contributes little to a particular update.
+identify other eventual openers. The additive decoder lets us trace
+changes in a recipient's logit to the factors that raised or lowered it.
+Traversals over the observed angular ranges show that a factor can
+distinguish groups of historically active recipients even when it
+contributes little to a particular update. For recipients entering the
+top ranks, a few factors account for most of the total absolute change
+in logit contributions, and the leading factors vary by recipient.
+Recipients with similar decoder weights also tend to open the same
+campaign, even at comparable historical open rates.
 
-These results concern simulated sends for one sender. Establishing
-whether the factors recover independent campaign properties would require
-additional campaign information or data with known
-factors~\cite{locatello2019challenging,carbonneau2022measuring}.
+The groups most responsive to different factors typically overlap little,
+and rank correlations between factors across training campaigns are
+generally modest. Testing whether the factors recover independent
+campaign properties would require additional campaign information or
+data with known factors~\cite{locatello2019challenging,carbonneau2022measuring}.
 
 \bibliographystyle{ACM-Reference-Format}
 \bibliography{ivanotym}
