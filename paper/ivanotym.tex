@@ -69,8 +69,8 @@ In email outreach, the direction is reversed. The campaign is the new item,
 and the decision is which users should receive it. \v{Z}id et
 al.~\cite{zid2025active} address this problem with a Thompson Sampling
 bandit whose scores come from a shallow autoencoder trained on historical
-opens. The bandit weighs how likely a recipient is to open and how
-informative that open would be for later selections. The model averages
+opens. The bandit weighs both the likelihood that a recipient will open the
+message and the value of that open for later selections. The model averages
 signals from individual opens to update recipient scores without retraining
 the autoencoder. The study also introduces XCampaign, a dataset of nearly
 15 million recipient--message interactions.
@@ -152,27 +152,26 @@ $x(t)\in\{0,1\}^m$ records the opens received by time $t$.
 
 \subsection{The original shallow autoencoder}
 
-The shallow autoencoder (SAE) maps each template to a $d$-dimensional
-code and reconstructs its open vector. In the published model, the
-encoder and decoder are represented by $E,D\in\mathbb{R}^{m\times d}$.
+The shallow autoencoder (SAE) maps each template's open vector to a
+$d$-dimensional code and reconstructs the vector from that code. The
+published model uses encoder and decoder matrices $E,D\in\mathbb{R}^{m\times d}$.
 The reconstruction is $\sigma(XB)$, where $\sigma$ is the sigmoid and
 the effective weight matrix is
 \begin{equation}
   B = ED^\top - \operatorname{diag}\bigl((E\odot D)\mathbf{1}_d\bigr).
   \label{eq:baseline}
 \end{equation}
-The model is fitted by minimizing binary cross-entropy against $X$.
-The subtraction sets the diagonal of $B$ to zero. This removes the
-direct contribution of a recipient's own open to that recipient's
-reconstruction and encourages the model to learn from co-opens, a
+Training minimizes binary cross-entropy against $X$.
+Setting the diagonal of $B$ to zero removes the direct contribution of
+a recipient's own open to their reconstructed score and encourages the model to learn from co-opens, a
 principle also used in shallow collaborative filtering
 autoencoders~\cite{steck2019embarrassingly}.
 
-For a template with only recipient $i$'s open observed, the SAE assigns
+When the only observed open comes from recipient $i$, the SAE assigns
 recipient $j$ the score $\Sigma_{ij}=\sigma(B_{ij})$. These
 single-open reconstructions form the influence matrix $\Sigma$. Each
 row describes how informative one recipient's open is about the other
-recipients. The bandit can use this matrix throughout a campaign
+recipients. The bandit uses this matrix throughout a campaign
 without updating the autoencoder.
 
 \subsection{From recipient influence to batch selection}
@@ -183,9 +182,9 @@ The bandit assigns recipient $j$ the score
   \label{eq:score}
 \end{equation}
 where $\varphi_j$ measures historical activity and $p_j$ measures
-outgoing influence. The published definition of activity divides
-opens by the number of historical templates. We use the number
-of recorded sends to the recipient in the two new models,
+outgoing influence. We follow the original
+implementation and compute each recipient's open rate over the templates
+sent to that recipient. The two score components are
 \begin{equation}
   \varphi_j = \frac{\sum_{i=1}^{n} X_{ij}}{\sum_{i=1}^{n} S_{ij}},
   \qquad
@@ -193,9 +192,9 @@ of recorded sends to the recipient in the two new models,
   \label{eq:activity-influence}
 \end{equation}
 We retain recipients with at least one training open, so each has at
-least one recorded send. The product gives more weight to recipients who
-both tend to open and provide information about others. The feedback term $f_j(t)$ is
-the average of $\Sigma_{ij}$ over recipients $i$ who have opened the
+least one recorded send. The product $\varphi_j p_j$ favors recipients who tend to open and whose
+opens are informative about others. In the original bandit, the feedback
+term $f_j(t)$ averages $\Sigma_{ij}$ over recipients $i$ who have opened the
 new campaign so far. It is zero before the first open.
 
 For each batch, Thompson Sampling draws from a Beta distribution with
