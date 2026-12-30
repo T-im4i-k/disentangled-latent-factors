@@ -65,14 +65,15 @@ Bayesian matrix factorization. Wang et al.~\cite{wang2017factorization}
 update latent factors as feedback arrives and select items using upper
 confidence bounds.
 
-In email outreach the direction is reversed. The campaign is the new item, and the decision is
-which users should receive it. \v{Z}id et al.~\cite{zid2025active} address this problem with a Thompson
-Sampling bandit whose scores come from a shallow autoencoder trained on historical opens.
-The bandit weighs how likely a recipient is to open and how informative
-that open would be for later selections. The model averages signals from individual opens to update
-recipient scores without retraining the autoencoder. The study also
-introduces XCampaign, a dataset of nearly 15 million recipient--message
-interactions.
+In email outreach, the direction is reversed. The campaign is the new item,
+and the decision is which users should receive it. \v{Z}id et
+al.~\cite{zid2025active} address this problem with a Thompson Sampling
+bandit whose scores come from a shallow autoencoder trained on historical
+opens. The bandit weighs how likely a recipient is to open and how
+informative that open would be for later selections. The model averages
+signals from individual opens to update recipient scores without retraining
+the autoencoder. The study also introduces XCampaign, a dataset of nearly
+15 million recipient--message interactions.
 
 The original autoencoder belongs to a line of collaborative filtering
 models that use simple linear reconstructions to learn relationships
