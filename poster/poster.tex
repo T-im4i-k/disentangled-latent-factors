@@ -8,12 +8,11 @@
 \usepackage{lmodern}
 \usepackage{microtype}
 \usepackage{amsmath}
-\usepackage{booktabs}
 \usepackage{graphicx}
 \usepackage{tikz}
 \usepackage[hidelinks]{hyperref}
 \hypersetup{
-  pdftitle={Interpretable Active Recommendation for Email Outreach with a Shallow Euler Autoencoder},
+  pdftitle={Interpreting Feedback-Driven Recipient Selection with a Shallow Euler Autoencoder},
   pdfauthor={Tymofii Ivanov},
   pdfsubject={NIE-PML Semestral Project, four-sheet conference poster}
 }
@@ -43,6 +42,7 @@
 \definecolor{ink}{HTML}{172F3A}
 \definecolor{muted}{HTML}{465E69}
 \definecolor{teal}{HTML}{006B60}
+\definecolor{rust}{HTML}{B54500}
 \definecolor{mint}{HTML}{9CE9CC}
 \definecolor{mist}{HTML}{ECF6F2}
 \definecolor{rulegray}{HTML}{CBD9D9}
@@ -99,176 +99,163 @@
 \begin{sheet}{1 / 4 \enspace TOP LEFT}
   \topband
   \block{16}{16}{178}{\color{mint}\labeltext{NIE-PML Semestral Project \enspace / \enspace Prague 2026}}
-  \block{16}{26}{178}{\color{white}\type{33}{34}\bfseries
-    Interpretable Active\\
-    Recommendation for\\
-    Email Outreach with a\\
+  \block{16}{26}{178}{\color{white}\type{34}{38}\bfseries
+    Interpreting Feedback-Driven\\
+    Recipient Selection with a\\
     Shallow Euler Autoencoder}
   \block{16}{77}{178}{\color{softwhite}\type{13}{15}\textbf{Tymofii Ivanov}
     \hspace{4mm}{\type{10.5}{12}\href{mailto:ivanotym@fit.cvut.cz}{ivanotym@fit.cvut.cz}}}
   \block{16}{84}{178}{\color{softwhite}\type{10.5}{12}
     Faculty of Information Technology, Czech Technical University in Prague}
 
-  \block{16}{103}{178}{\sectiontitle{Who should get a new campaign?}}
-  \block{16}{116}{178}{Sending to everyone is costly, and irrelevant emails can hurt
-    the sender's reputation. A new template has no opening history. We ask whether
-    early opens help reach more eventual openers within budget and trace how feedback
-    changes recipient scores.}
+  \block{16}{103}{178}{\sectiontitle{Who should get the next email?}}
+  \block{16}{116}{178}{A sender can afford to email only 5\% of the audience.
+    How many of the people who would open the message can we reach?
+    We send the email in batches so that early opens can guide later choices.}
 
-  \card{16}{142}{194}{180}
-  \block{21}{146}{168}{\color{teal}\labeltext{Thompson Sampling for batch selection [1]}}
-  \block{21}{153}{168}{\type{15}{18}
-    \(\displaystyle s_j(t)=\alpha\varphi_j p_j+(1-\alpha)f_j(t)\)\quad
-    \(\longrightarrow\)\quad
-    \(\operatorname{Beta}\!\bigl(Gs_j(t),G[1-s_j(t)]\bigr)\)}
-  \block{21}{163}{168}{\type{12}{14.6}
-    After each batch, update feedback \(f_j(t)\) with new opens and keep the model
-    weights fixed. Combine feedback with historical open rate \(\varphi_j\) and
-    outgoing influence \(p_j\). Send to eligible recipients with the highest draws.}
+  \block{16}{139}{178}{\subheading{How we predict who else will open}}
+  \block{16}{149}{178}{We use past campaigns to learn which recipients tend to open
+    the same emails. The original method~[1] feeds each new open separately into
+    a shallow autoencoder (SAE) and averages its predictions. Our
+    \textbf{Euler autoencoder} takes \textbf{all the opens together} and predicts
+    who else will open the message.}
 
-  \block{16}{186}{178}{\sectiontitle{A shallow autoencoder with learned arcs}}
-  \figureat{25}{198}{160}{shallow_architecture.pdf}
-  \block{16}{260}{178}{\type{13.4}{17}
-    Within each campaign, min--max scale the encoder coordinates. Each
-    \(\bar z_k\) maps to angle \(\theta_k=\beta_k+\gamma_k\bar z_k\) and
-    features \((\cos\theta_k,\sin\theta_k)\)~[2].}
-  \block{16}{274}{178}{\type{12.2}{15}
-    Train with randomly masked opens and positive-weighted binary cross-entropy.
-    For feedback, reconstruct all opens observed so far jointly. The baseline
-    averages single-open reconstructions.}
+  \figureat{19}{174}{172}{shallow_architecture.pdf}
+  \block{16}{240}{178}{\captiontext
+    Each 1 in the input marks an open. The encoder summarizes the campaign with 18
+    factors. Each factor specifies a point on a learned circular arc~[2]. The decoder
+    uses the horizontal and vertical coordinates of these points to score each recipient.}
+
+  \card{16}{258}{194}{283}
+  \block{21}{261}{168}{\color{teal}\labeltext{Choosing the next batch}}
+  \block{21}{267}{168}{\type{12.2}{15}
+    Both methods use Thompson sampling to favor people who are likely to open
+    and whose opens help predict how others will respond. As feedback arrives,
+    we update the predictions without retraining the model.}
 \end{sheet}
 \newpage
 
 \begin{sheet}{2 / 4 \enspace TOP RIGHT}
   \topband
-  \block{16}{17}{178}{\color{mint}\labeltext{Recall at a 5\% sending budget}}
+  \block{16}{16}{178}{\color{mint}\labeltext{Share of openers reached by emailing 5\% of the audience}}
   \block{16}{29}{72}{\color{white}\type{55}{57}\bfseries 35.9\%}
   \block{89}{34}{21}{\color{softwhite}\type{29}{31}\(\longrightarrow\)}
-  \block{112}{29}{82}{\color{mint}\type{55}{57}\bfseries 44.8\%}
-  \block{16}{55}{74}{\color{softwhite}\type{13}{15}\bfseries SAE baseline}
+  \block{112}{29}{82}{\color{mint}\type{55}{57}\bfseries 50.5\%}
+  \block{16}{55}{88}{\color{softwhite}\type{13}{15}\bfseries Original SAE}
   \block{112}{55}{82}{\color{softwhite}\type{13}{15}\bfseries Shallow Euler}
-  \block{16}{71}{172}{\color{white}\type{18.5}{23}\bfseries
-    At this budget, the shallow Euler bandit gains 8.94 percentage points in recall.}
+  \block{16}{70}{178}{\color{white}\type{18.5}{23}\bfseries
+    By emailing just 5\% of the audience, Euler\\
+    reaches half of all potential openers.}
 
-  \block{16}{103}{178}{\sectiontitle{Recall across sending budgets}}
-  \block{16}{116}{178}{On XCampaign (131,918 recipients and 160 templates), we tune on
-    five validation templates. For each of the ten test templates, we fit on
-    earlier campaigns and simulate ten runs per method with delayed opens.}
+  \block{16}{103}{178}{\sectiontitle{The largest gains come early}}
+  \block{16}{116}{178}{We replayed ten \href{https://huggingface.co/datasets/zidcenek/XCampaignDataset}{XCampaign}
+    campaigns. At each sending budget, we measured \textbf{recall}, the share
+    of all known openers we reached. When we contacted 15\% of the audience,
+    Euler reached 86.2\% of openers and the original SAE reached 81.9\%.}
 
-  \figureat{16}{140}{88}{shallow_recall.pdf}
-  % Match the table rules to the top and bottom of the plot area.
-  \block{109}{140.96}{85}{\type{10.9}{13}
-    \setlength{\tabcolsep}{3.4pt}
-    \renewcommand{\arraystretch}{1.247}
-    \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrr@{}}
-      \toprule
-      \textbf{Sent} & \textbf{SAE baseline} & \textbf{Shallow Euler} \\
-      \midrule
-       5\% & \(35.88\pm7.82\) & \(44.82\pm6.37\) \\
-      15\% & \(81.85\pm2.42\) & \(85.31\pm2.69\) \\
-      25\% & \(92.36\pm1.25\) & \(93.93\pm1.58\) \\
-      35\% & \(95.93\pm1.16\) & \(96.41\pm1.03\) \\
-      50\% & \(97.45\pm0.80\) & \(97.45\pm0.76\) \\
-      75\% & \(98.79\pm0.43\) & \(98.78\pm0.39\) \\
-      \bottomrule
-    \end{tabular*}}
-  \block{109}{193.1}{85}{\centering\type{9.6}{11.5}Recall (\%), mean \(\pm\) SD\par}
-  \block{16}{204}{178}{\captiontext
-    Recall measures the share of eventual openers reached at each sending fraction.
-    The gain narrows as the budget grows.}
+  \figureat{16}{139}{178}{shallow_recall.pdf}
+  \block{16}{226}{178}{\captiontext
+    We trained on earlier campaigns and ran ten simulations per test campaign with delayed
+    opens. Each run included 24 batches over 48 hours and a final ranking of the remaining
+    recipients. The dashed line shows expected recall for random selection.}
 
-  \card{16}{221}{194}{253}
-  \block{21}{225}{168}{\color{teal}\labeltext{Area under the full recall curve}}
-  \block{21}{233}{76}{\type{18}{21}\bfseries
-    0.8914 \(\pm\) 0.0118}
-  \block{110}{233}{79}{\type{18}{21}\bfseries\color{teal}
-    0.9082 \(\pm\) 0.0111}
-  \block{21}{243}{77}{\captiontext SAE baseline}
-  \block{110}{243}{79}{\captiontext Shallow Euler}
-
-  \block{16}{269}{178}{The comparison is between complete systems. A matched ablation holding training and
-    feedback fixed would isolate the contribution of Euler encoding}
+  \card{16}{244}{194}{283}
+  \block{21}{248}{168}{\color{teal}\labeltext{How much do the circular arcs help?}}
+  \block{21}{255}{168}{We replaced each arc with a straight line and retrained the
+    model with the same settings. This \textbf{linearized} model reached \textbf{46.6\%}
+    of openers at the 5\% budget. Euler reached \textbf{50.5\%}. At the 15\% budget,
+    the gap narrowed to 0.3 percentage points.}
+  \block{21}{276}{168}{\captiontext
+    Mean area under the recall curve\quad SAE 0.8914\quad Linearized 0.9102\quad \textbf{Euler 0.9132}}
 \end{sheet}
 \newpage
 
 \begin{sheet}{3 / 4 \enspace BOTTOM LEFT}
   \lowerband
-  \block{16}{18}{178}{\sectiontitle{What changes when factor 15 moves?}}
-  \block{16}{31}{178}{We inspect the 16 factors of the model trained for the first
-    test campaign. To isolate one factor, we sweep its angle over the training range
-    and hold the other angles fixed.}
+  \block{16}{18}{178}{\sectiontitle{Does it matter who opened?}}
+  \block{16}{31}{178}{In our first simulation, 303 people opened the email within
+    two hours. Would the model choose the next batch as well if we assigned
+    those 303 opens at random within the first batch?}
 
-  \card{16}{52}{194}{88}
-  \block{21}{56}{168}{\color{teal}\labeltext{Exact decomposition in logit space}}
-  \block{21}{63}{168}{\type{15}{18}
-    \(\displaystyle \ell_j(x)=b_j+\sum_k g_{jk}(\theta_k)\),\qquad
-    \(\displaystyle g_{jk}(\theta)=a_{jk}\cos\theta+c_{jk}\sin\theta\)}
-  \block{21}{76}{168}{\type{12}{14.6}
-    The change in a recipient's logit is the sum of changes in these terms.
-    The sigmoid maps the logit to a campaign-specific open score.}
+  \block{16}{49}{178}{In each simulation, we kept the first batch fixed and gave
+    the Euler model three different inputs. For each input, we chose a second
+    batch using only the model's predictions. We measured \textbf{precision}, the
+    fraction of those selected who actually opened the email.}
 
-  \figureat{16}{95}{178}{shallow_latent_traversal.pdf}
-  \block{16}{164}{178}{\captiontext
-    \textbf{(a)} Observed spans cover the 5th to 95th percentiles in training.
-    Factor 15 uses nearly all of its \(141^\circ\) arc.
-    \textbf{(b)} Its strongest responders move in opposite directions.
-    \textbf{(c)} Reconstructed open-score shifts depend on the starting campaign.}
+  \block{16}{81}{66}{\color{teal}\labeltext{Mean precision}}
+  \block{16}{90}{68}{\subheading{49.1\%}\quad\textbf{Empty}}
+  \block{16}{98}{68}{\captiontext We hid all the opens.}
+  \block{16}{109}{68}{\subheading{53.2\%}\quad\textbf{Randomized}}
+  \block{16}{117}{68}{\captiontext We kept the count and reassigned opens at random
+    within the first batch.}
+  \block{16}{136}{68}{\subheading{57.8\%}\quad\textbf{Observed}}
+  \block{16}{144}{68}{\captiontext We used the recorded opens.}
 
-  \lineat{16}{194}{186}
-  \block{16}{193}{178}{\sectiontitle{When 262 opens became 490}}
-  \block{16}{206}{178}{In the first simulated test campaign, factor 15 favored one
-    historically engaged group and lowered the logits of the other.
-    The table follows the two traversal groups among recipients still eligible.}
-  \block{16}{228}{178}{\type{12}{14.5}
-    \renewcommand{\arraystretch}{1.34}
-    \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
-      \toprule
-      \textbf{Higher logit at} & \textbf{Traversal group size} &
-      \textbf{Factor 15 mean shift} & \textbf{Total mean shift} \\
-      \midrule
-      High end of sweep & 30 & \(\phantom{-}+0.20\) & \(-0.05\) \\
-      Low end of sweep & 1,278 & \(-0.20\) & \(-0.38\) \\
-      \bottomrule
-    \end{tabular*}}
-  \block{16}{257}{178}{\captiontext
-    Group sizes are from the top 1\% by logit swing before filtering for
-    batch eligibility. Shifts are in logits.}
-  \block{16}{269}{178}{\bodytext
-    The groups' median historical open rates were 79.1\% and 31.2\%,
-    versus 3.5\% for the other recipients.}
+  % Show the fixed-audience experiment (panel b) without the separate policy comparison.
+  \node[anchor=north west, inner sep=0pt, outer sep=0pt] at (88,81)
+    {\includegraphics[trim=248bp 0bp 0bp 13bp,clip,width=106mm]{shallow_feedback.pdf}};
+
+  \card{16}{157}{194}{181}
+  \block{21}{163}{168}{\type{14.5}{18}
+    Precision was higher with observed opens than with randomized opens in
+    \textbf{all ten campaigns}. The average gain was \textbf{\color{teal}4.6 percentage points}.}
+
+  \block{16}{190}{178}{\sectiontitle{How much did the shortlist change?}}
+  \block{16}{203}{178}{We compared the proposed second batch before and after
+    revealing the actual opens. On average, the model replaced \textbf{45.3\%}
+    of its original choices. The people it added opened the email more often
+    than the people it dropped.}
+
+  \block{16}{228}{84}{\color{teal}\labeltext{Added to the shortlist}}
+  \block{108}{228}{86}{\color{muted}\labeltext{Removed from the shortlist}}
+  \block{16}{236}{84}{{\type{27}{30}\bfseries\color{teal}56.9\%}\enspace opened}
+  \block{108}{236}{86}{{\type{27}{30}\bfseries\color{navy}37.6\%}\enspace opened}
+  \lineat{16}{194}{253}
+  \block{16}{259}{178}{In the first simulation, the 303 opens changed \textbf{359 of the
+    817 names} on the shortlist. For each person added, we identified the three
+    factors that changed their raw score the most. Factor~15 made the top three
+    for 68.5\% of them. Factor~9 did so for just 5.3\%.}
 \end{sheet}
 \newpage
 
 \begin{sheet}{4 / 4 \enspace BOTTOM RIGHT}
   \lowerband
-  \block{16}{18}{178}{\sectiontitle{Where factors share information}}
-  \figureat{17}{32}{176}{shallow_factor_overlap.pdf}
-  \block{16}{109}{178}{\type{12.2}{15}
-    Across factor pairs, median absolute Spearman correlation was \textbf{0.23}
-    (strongest \textbf{0.71}). The top 1\% groups by logit swing had
-    \textbf{0.7\%} median overlap and \textbf{24.8\%} maximum overlap.}
-  \block{16}{126}{178}{\captiontext
-    Contributions add by design. Establishing whether factors recover independent
-    campaign properties requires data with known factors or more campaign information.}
+  \block{16}{18}{178}{\sectiontitle{Why do some scores rise and others fall?}}
+  \block{16}{31}{178}{The decoder adds up 18 contributions, one per factor, to get
+    each recipient's raw score, or \textbf{logit}. Each recipient has different
+    weights for the same factors. Moving along one arc can therefore raise one
+    person's score and lower another's.}
 
-  \lineat{16}{194}{141}
-  \block{16}{147}{178}{\sectiontitle{Who is nearby in decoder space?}}
-  \block{16}{159}{84}{\subheading{Recipient neighborhoods}}
-  \block{106}{159}{88}{\subheading{Weight pairs by factor}}
-  \figureat{22}{168}{73}{shallow_decoder_projections.pdf}
-  \figureat{111}{168}{77.8}{shallow_decoder_weights.pdf}
-  \block{16}{232}{84}{\captiontext
-    In the first test campaign, the 20 nearest neighbors in the 32-dimensional
-    weight space averaged \textbf{39.4\%} openers for openers and \textbf{13.5\%} for
-    non-openers, within matched historical open-rate deciles.}
-  \block{106}{233}{88}{\captiontext
-    In each cosine--sine weight cloud, distance from the origin gives
-    response amplitude. Direction gives the phase relative to the observed arc
-    (orange).}
+  \block{16}{58}{178}{\subheading{One factor separates two groups of frequent openers}}
+  % Panel b isolates the effect of moving one factor with all others held fixed.
+  \node[anchor=north west, inner sep=0pt, outer sep=0pt] at (16,70)
+    {\includegraphics[trim=165bp 0bp 173bp 13bp,clip,width=72mm]{shallow_latent_traversal.pdf}};
+  \block{96}{70}{98}{Factor~9 moved about $8^\circ$ after those 303 opens.
+    We varied it over the much wider arc it covered in training (nearly
+    $135^\circ$) and held the other 17 factors fixed.}
+  \block{96}{99}{98}{Among the 1\% of recipients whose logits varied most,
+    \textbf{\color{teal}133} scored higher at the end of the arc and
+    \textbf{\color{rust}1,175} scored higher at the start.}
+  \block{96}{126}{98}{The two groups had median open rates of 67.0\% and 52.5\%
+    on past campaigns, compared with 3.6\% for everyone else.}
+  \block{16}{155}{178}{\captiontext Lines show median logit changes from the low end
+    of the arc. Shading shows the middle 50\% of each group.}
 
-  \lineat{16}{194}{255}
-  \block{16}{261}{178}{\color{teal}\labeltext{References}}
-  \block{16}{268}{178}{\type{10}{12.3}\color{muted}
+  \lineat{16}{194}{169}
+  \block{16}{176}{178}{\subheading{Do people with similar weights open the same emails?}}
+  \figureat{16}{188}{78}{shallow_decoder_projections.pdf}
+  \block{101}{188}{93}{This map groups recipients of the first test email by
+    their decoder weights. The green dots mark people who opened it.}
+  \block{101}{215}{93}{We grouped recipients by past open rate.
+    Within each group, we found the 20 closest neighbors to each person
+    using their decoder weights.}
+  \block{101}{242}{93}{Across campaigns, \textbf{13.3\%} of openers' neighbors
+    also opened, compared with \textbf{3.8\%} of non-openers' neighbors.}
+
+  \lineat{16}{194}{265}
+  \block{16}{267}{178}{\color{teal}\labeltext{References}\hfill
+    \type{10}{12}\href{https://github.com/T-im4i-k/shallow-euler-autoencoder}{\textbf{Code}\enspace github.com/T-im4i-k/shallow-euler-autoencoder}}
+  \block{16}{273}{178}{\type{10}{12.3}\color{muted}
     [1] \v{Z}id, Alves, and Kord\'{\i}k. \textit{Active Recommendation for Email Outreach Dynamics.}
     CIKM, 2025.\par
     [2] Cha and Thiyagalingam. \textit{Orthogonality-Enforced Latent Space in Autoencoders:
