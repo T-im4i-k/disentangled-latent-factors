@@ -89,7 +89,7 @@ recipient ranking?
 
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=0.93\textwidth]{shallow_architecture.pdf}
+  \includegraphics[width=0.99\textwidth]{shallow_architecture.pdf}
   \caption{The shallow Euler autoencoder maps a campaign's open vector $x$
   to raw coordinates $z$ with a single linear layer. Layer MinMax yields
   $\bar z$, and the Euler block converts each normalized coordinate to a
@@ -205,37 +205,37 @@ term~\cite{russo2018tutorial,zid2025active}.
 
 \begin{figure*}[t]
   \centering
-  \begin{minipage}[t]{0.35\textwidth}
+  \begin{minipage}[t]{0.42\textwidth}
     \centering
     \textbf{(a) Full sending range}\par\smallskip
     \includegraphics[width=\linewidth]{shallow_recall.pdf}
   \end{minipage}\hfill
-  \begin{minipage}[t]{0.64\textwidth}
+  \begin{minipage}[t]{0.57\textwidth}
     \centering
     \textbf{(b) Recall metrics}\par\smallskip
-    \footnotesize
-    \setlength{\tabcolsep}{2.5pt}
+    \normalsize
+    \setlength{\tabcolsep}{1.6pt}
+    \medmuskip=2mu
     \renewcommand{\arraystretch}{1.46}
     \begin{tabular}{@{}lcccc@{}}
       \toprule
       Metric & Hist. rate & SAE & Linearized & Euler \\
       \midrule
-      Recall-AUC & $0.8590 \pm 0.0115$ & $0.8914 \pm 0.0118$ & $0.9102 \pm 0.0109$ & $0.9132 \pm 0.0107$ \\
-      Recall@5\% & $0.3645 \pm 0.0237$ & $0.3588 \pm 0.0782$ & $0.4657 \pm 0.0563$ & $0.5051 \pm 0.0447$ \\
-      Recall@15\% & $0.6976 \pm 0.0277$ & $0.8185 \pm 0.0242$ & $0.8595 \pm 0.0261$ & $0.8623 \pm 0.0266$ \\
-      Recall@25\% & $0.8302 \pm 0.0230$ & $0.9236 \pm 0.0125$ & $0.9381 \pm 0.0153$ & $0.9387 \pm 0.0159$ \\
-      Recall@35\% & $0.8957 \pm 0.0175$ & $0.9593 \pm 0.0116$ & $0.9621 \pm 0.0111$ & $0.9617 \pm 0.0111$ \\
-      Recall@50\% & $0.9448 \pm 0.0091$ & $0.9745 \pm 0.0080$ & $0.9748 \pm 0.0079$ & $0.9746 \pm 0.0080$ \\
-      Recall@75\% & $0.9826 \pm 0.0038$ & $0.9879 \pm 0.0043$ & $0.9886 \pm 0.0038$ & $0.9885 \pm 0.0039$ \\
+      Recall-AUC & $85.90 \pm 1.15$ & $89.14 \pm 1.18$ & $91.02 \pm 1.09$ & $91.32 \pm 1.07$ \\
+      Recall@5\% & $36.45 \pm 2.37$ & $35.88 \pm 7.82$ & $46.57 \pm 5.63$ & $50.51 \pm 4.47$ \\
+      Recall@15\% & $69.76 \pm 2.77$ & $81.85 \pm 2.42$ & $85.95 \pm 2.61$ & $86.23 \pm 2.66$ \\
+      Recall@25\% & $83.02 \pm 2.30$ & $92.36 \pm 1.25$ & $93.81 \pm 1.53$ & $93.87 \pm 1.59$ \\
+      Recall@35\% & $89.57 \pm 1.75$ & $95.93 \pm 1.16$ & $96.21 \pm 1.11$ & $96.17 \pm 1.11$ \\
+      Recall@50\% & $94.48 \pm 0.91$ & $97.45 \pm 0.80$ & $97.48 \pm 0.79$ & $97.46 \pm 0.80$ \\
+      Recall@75\% & $98.26 \pm 0.38$ & $98.79 \pm 0.43$ & $98.86 \pm 0.38$ & $98.85 \pm 0.39$ \\
       \bottomrule
     \end{tabular}
   \end{minipage}
   \caption{Recall across 100 simulations per method. (a) Mean recall
   by fraction of eligible recipients contacted, with the expected recall
   for uniform random selection shown as a diagonal. (b) Mean and standard
-  deviation of Recall-AUC and recall at selected sending fractions.
-  The linearized model replaces $(\cos\theta_k,\sin\theta_k)$ with
-  $(1,\theta_k)$.}
+  deviation of Recall-AUC and recall at selected sending fractions,
+  both expressed as percentages.}
   \Description{The shallow Euler model reaches more eventual openers
   than either the linearized model or the SAE at small sending
   fractions. The curves converge as more recipients are contacted.}
@@ -244,14 +244,12 @@ term~\cite{russo2018tutorial,zid2025active}.
 
 \section{Shallow Euler Autoencoder}\label{sec:method}
 
-The original bandit summarizes a new campaign by averaging signals
-from individual opens. We want to use those opens jointly and still
-be able to explain what changes in the recipient scores as feedback
-arrives. We retain a one-layer encoder and give each latent factor a
-learned angular range. A linear decoder can then express how each
-recipient responds to movement along each arc. This keeps the campaign
-representation small and lets us follow individual contributions as
-its coordinates change.
+The original bandit averages signals from individual opens. Our encoder
+instead maps all observed opens to a single campaign representation.
+We retain a one-layer encoder and give each latent factor a learned
+angular range. The linear decoder expresses each recipient's logit as
+a sum of contributions from these factors, so we can trace how new
+opens change the score.
 
 \subsection{From opens to learned arcs}
 
@@ -277,8 +275,8 @@ Increasing $\bar z_k$ moves factor $k$ from $\beta_k$ toward
 $\beta_k+\gamma_k$. The sign of $\gamma_k$ determines the direction of
 travel, and its magnitude determines the angular span available to the
 factor. How much of that span the factor uses depends on where campaigns
-fall along the arc. Normalization is performed within each open vector,
-so a campaign can be encoded as soon as feedback is available.
+fall along the arc. Because normalization uses only the current open vector, we can
+encode a campaign as soon as feedback arrives.
 
 \subsection{Recipient scores as sums of sinusoids}
 
@@ -317,14 +315,13 @@ $g_{jk}$ for the $k$th sinusoid in Eq.~\eqref{eq:decoder}, we obtain
 
 \subsection{Denoising training}
 
-The wider decoder has more capacity to fit historical open patterns,
-and the bandit must generalize from partial observations of a new
-campaign. To mitigate overfitting and prepare the model for incomplete
-feedback, we train it as a denoising autoencoder~\cite{vincent2008denoising}.
-We independently hide each open with probability 0.4, drawing a new
-mask each time we present a template. We apply dropout at rate 0.1
-to the Euler features and minimize binary cross-entropy against the
-original open vector, giving equal weight to both classes.
+At the same latent width, the Euler decoder learns twice as many input
+weights per recipient as the original SAE. We use denoising both to
+regularize this higher-capacity model and to prepare it for the partial
+feedback available during a campaign~\cite{vincent2008denoising}. Each
+time we present a historical template, we mask a random subset of its
+opens and train the model to reconstruct the full open vector. Dropout
+on the Euler features provides additional regularization.
 
 \begin{figure*}[t]
   \centering
@@ -354,36 +351,38 @@ of $p_j$ as outgoing influence.
 For the feedback term, we encode the full vector of opens observed so
 far and use $f_j(t)=\sigma(\ell_j(x(t)))$. Before the first
 open, we evaluate the model on the zero vector, so the learned biases
-can already distinguish recipients. Later on, the representation can
-depend on which recipients opened together. New opens update
-that representation while the autoencoder stays fixed.
+can already distinguish recipients. As opens arrive, the representation
+reflects which recipients opened together. The autoencoder weights stay
+fixed throughout the campaign.
 
 \section{Recipient Selection on XCampaign}\label{sec:performance}
 
-We use the chronological split of \v{Z}id et
-al.~\cite{zid2025active}. Of the 160 XCampaign templates, one has
-fewer than 100 sends and is excluded. We reserve the last ten templates
-for testing and the preceding five for validation. For each test
-template, we repeat training and simulation ten times, training on all
-preceding campaigns each time. Eligible recipients have at least one training open and
-a recorded send for the test template.
+We measure how many eventual openers each policy reaches as the fraction
+of recipients contacted increases. Following \v{Z}id et
+al.~\cite{zid2025active}, we exclude the one XCampaign template with
+fewer than 100 sends and order the remaining 159 chronologically. We
+reserve the final ten templates for testing and the preceding five for
+validation. For each test template, we train on all earlier templates
+and restrict evaluation to recipients who opened at least one of them
+and received the test message. We repeat training and simulation ten
+times per test template.
 
-Every two hours we send one of 24 batches of
-$\lfloor 0.15m/24\rfloor$ recipients. For each open, we sample an
-exponential delay with the recorded delay in minutes as its mean.
-After 48 hours we rank the remaining recipients in a final draw.
-For a given budget, we take recipients in batch order, ranking
-those in the same batch by their Thompson draws. Recall is
-the fraction of eventual openers reached. Recall-AUC integrates
-recall over the full range of sending fractions.
+\subsection{Evaluation protocol}
 
-We evaluate two fixed sending orders on the same eligible recipients.
-The historical-rate policy ranks by each recipient's opens divided by
-sends across preceding campaigns. We break equal rates uniformly at
-random in each repetition. The random policy draws a uniform permutation
-of the eligible recipients. After $k$ of $n$ recipients have been
-contacted, each eventual opener has inclusion probability $k/n$, giving
-expected recall $k/n$ and expected Recall-AUC $0.5$.
+Over 48 hours, the bandit contacts $\lfloor 0.15m/24\rfloor$ recipients
+every two hours. For each
+eventual open, we simulate the delay using an exponential distribution
+with the recorded delay for that interaction as its mean. Each batch decision uses only the opens observed by that
+time. After the last feedback interval, a final Thompson draw ranks
+the remaining recipients.
+
+To evaluate a sending budget, we take recipients in batch order up to
+the specified fraction of the audience, using the Thompson draws to
+order recipients within each batch. Recall is the fraction of eventual
+openers reached. We compute Recall-AUC by integrating the recall curve
+over all sending fractions with the trapezoidal rule. We use validation
+Recall-AUC to select the Euler configuration, which has 18 factors,
+$\alpha=0.1$ and $G=2{,}000$.
 
 % Place the traversal figure alongside the start of the analysis.
 \begin{figure*}[t]
